@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="440dp"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="6dp">
+
+        <Button
+            style="@style/ButtonNeutral"
+            android:id="@+id/BTStorage"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_weight="1"
+            android:layout_marginRight="4dp"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp"
+            android:textSize="12sp"
+            android:text="@string/folder_picker_storage" />
+
+        <Button
+            style="@style/ButtonNeutral"
+            android:id="@+id/BTDownloads"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_weight="1"
+            android:layout_marginRight="4dp"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp"
+            android:textSize="12sp"
+            android:text="@string/downloads" />
+
+        <Button
+            style="@style/ButtonNeutral"
+            android:id="@+id/BTPictures"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_weight="1"
+            android:layout_marginRight="4dp"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp"
+            android:textSize="12sp"
+            android:text="@string/pictures" />
+
+        <Button
+            style="@style/ButtonNeutral"
+            android:id="@+id/BTSystemPicker"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_weight="1"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp"
+            android:textSize="12sp"
+            android:text="@string/system_picker" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="6dp">
+
+        <ImageButton
+            style="@style/ListMenuButton"
+            android:id="@+id/BTUp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:src="@drawable/icon_action_bar_back" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:layout_marginLeft="4dp"
+            android:layout_marginRight="4dp">
+
+            <TextView
+                android:id="@+id/TVCurrentPath"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="start"
+                android:textSize="13sp"
+                android:textColor="?attr/colorPrimaryText" />
+
+            <TextView
+                android:id="@+id/TVIconCount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:textSize="11sp"
+                android:textColor="?attr/colorSecondaryText" />
+        </LinearLayout>
+
+        <Button
+            style="@style/ButtonNeutral"
+            android:id="@+id/BTAllowAllFiles"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:textSize="11sp"
+            android:text="@string/allow_all_files"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="155dp"
+        android:background="@drawable/bordered_panel"
+        android:padding="2dp">
+
+        <ListView
+            android:id="@+id/LVFolders"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@drawable/list_item_divider"
+            android:dividerHeight="1dp" />
+
+        <TextView
+            android:id="@+id/TVEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:textSize="13sp"
+            android:textColor="?attr/colorSecondaryText"
+            android:text="@string/no_subfolders"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D0A06"/>
+      <stop offset="50%" stop-color="#1B130A"/>
+      <stop offset="100%" stop-color="#0A0704"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#E8BF62" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#E8BF62" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF0B8"/>
+      <stop offset="50%" stop-color="#E8BF62"/>
+      <stop offset="100%" stop-color="#A67622"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="280" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="280" rx="18" fill="url(#glow)"/>
+  <rect x="10" y="10" width="1180" height="260" rx="12" fill="none" stroke="#8C6B2D" stroke-width="2" stroke-opacity="0.7"/>
+  <rect x="18" y="18" width="1164" height="244" rx="8" fill="none" stroke="#E8BF62" stroke-width="1" stroke-opacity="0.28"/>
+  <polygon points="100,140 112,128 124,140 112,152" fill="#E8BF62" opacity="0.65"/>
+  <polygon points="1076,140 1088,128 1100,140 1088,152" fill="#E8BF62" opacity="0.65"/>
+  <line x1="138" y1="140" x2="255" y2="140" stroke="#E8BF62" stroke-opacity="0.35" stroke-width="1.5"/>
+  <line x1="945" y1="140" x2="1062" y2="140" stroke="#E8BF62" stroke-opacity="0.35" stroke-width="1.5"/>
+  <text x="600" y="118" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="62" font-weight="bold" fill="url(#gold)" letter-spacing="3">Winlator WoW</text>
+  <text x="600" y="158" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="21" fill="#E6D5B3" letter-spacing="1.0">Fork optimizado de Winlator 11.3 para World of Warcraft 3.3.5a + CaprimedinaUI</text>
+  <g transform="translate(300,190)">
+    <rect width="145" height="32" rx="16" fill="#2A1F0F" stroke="#C79E47" stroke-width="1.2"/>
+    <text x="72" y="21" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="bold" fill="#F7DC88">Winlator 11.3</text>
+  </g>
+  <g transform="translate(460,190)">
+    <rect width="125" height="32" rx="16" fill="#2A1F0F" stroke="#C79E47" stroke-width="1.2"/>
+    <text x="62" y="21" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="bold" fill="#F7DC88">WoW 3.3.5a</text>
+  </g>
+  <g transform="translate(600,190)">
+    <rect width="160" height="32" rx="16" fill="#2A1F0F" stroke="#C79E47" stroke-width="1.2"/>
+    <text x="80" y="21" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="bold" fill="#F7DC88">CaprimedinaUI</text>
+  </g>
+  <g transform="translate(775,190)">
+    <rect width="125" height="32" rx="16" fill="#2A1F0F" stroke="#C79E47" stroke-width="1.2"/>
+    <text x="62" y="21" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="14" font-weight="bold" fill="#F7DC88">v11.3.0-wow.1</text>
+  </g>
+</svg>

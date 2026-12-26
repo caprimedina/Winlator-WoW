@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textStyle="bold"
+        android:textColor="?attr/colorPrimaryVariant"
+        android:text="@string/background_image" />
+
+    <TextView
+        android:id="@+id/TVBackgroundHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textSize="12sp"
+        android:textColor="?attr/colorSecondaryText"
+        android:text="@string/background_image_hint" />
+
+    <Button
+        style="@style/ButtonPositive"
+        android:id="@+id/BTChooseBackgroundImage"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/choose_background_image" />
+
+    <Button
+        style="@style/ButtonNeutral"
+        android:id="@+id/BTRemoveBackgroundImage"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/remove_background_image" />
+
+    <CheckBox
+        android:id="@+id/CBShowBackground"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/show_background_image" />
+
+    <LinearLayout
+        android:id="@+id/LLBackgroundOpacity"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/background_image_opacity" />
+
+        <com.winlator.widget.SeekBar
+            android:id="@+id/SBBackgroundOpacity"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:suffix="%"
+            app:step="5"
+            app:minValue="10"
+            app:maxValue="100" />
+    </LinearLayout>
+</LinearLayout>

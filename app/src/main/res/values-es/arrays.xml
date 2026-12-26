@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="binding_type_entries">
+        <item>Teclado</item>
+        <item>Ratón</item>
+        <item>Mando</item>
+    </string-array>
+    <string-array name="dinput_mapper_type_entries">
+        <item>Estándar</item>
+        <item>XInput</item>
+    </string-array>
+    <string-array name="midi_channel_entries">
+        <item>Canal 1</item>
+        <item>Batería (Canal 10)</item>
+    </string-array>
+    <string-array name="resource_memory_type_entries">
+        <item>@string/auto</item>
+        <item>Opaque FD</item>
+        <item>DMA Buffer</item>
+        <item>Native Hardware Buffer</item>
+    </string-array>
+    <string-array name="action_bar_direction_entries">
+        <item>Hacia la derecha</item>
+        <item>Hacia la izquierda</item>
+        <item>Hacia abajo</item>
+        <item>Hacia arriba</item>
+    </string-array>
+</resources>
