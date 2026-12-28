@@ -36,7 +36,7 @@ El objetivo de **Winlator WoW** es optimizar la experiencia táctil, el launcher
 | **Gestor de AddOns con auto-actualizador** | Habilita/deshabilita AddOns, instala desde `.zip`, elimina con confirmación y detecta/descarga/actualiza automáticamente [**CaprimedinaUI + CaprimedinaUI_Data**](https://github.com/caprimedina/CaprimedinaUI) desde GitHub Releases (**100% recomendado**, destacado en verde). |
 | **Puente RGB v2 para CaprimedinaUI** | Sincroniza en tiempo real (`14` celdas) el joystick virtual, salto y los botones compactos de **Andar / Auto-correr / Sentar** (`KEY_INSERT` para AutoRun). Lectura optimizada con throttle adaptativo (`450ms` con puente activo, `1200ms` en espera) y caché de estado para evitar congelamientos de pantalla en zonas con mucha gente (Orgrimmar/ciudades). |
 | **Estabilidad gráfica en Adreno 730/740** | Turnip ya no fuerza `TU_DEBUG=sysmem` en Adreno 730/740 y usa **FIFO** por defecto como modo de presentación, reduciendo tirones y bloqueos de imagen en ciudades. |
-| **Estética CaprimedinaUI completa** | Interfaz oscura/dorada CaprimedinaUI aplicada a toda la app (incluido el modo clásico), icono nuevo y firma permanente `caprimedina-debug.jks` para actualizar sin desinstalar. |
+| **Estética CaprimedinaUI completa** | Interfaz oscura/dorada CaprimedinaUI aplicada a toda la app (incluido el modo clásico) e icono nuevo. |
 | **Táctil y cursor mejorados** | **"Mover el cursor al punto de contacto"** activado por defecto en el primer inicio; doble toque derecho más preciso (`230ms` / `80px`); corrección para que aceptar **Controles de entrada** sin perfil no desactive los botones del puente Java. |
 | **Interfaz responsive** | Diálogos, listas y tarjeta principal del launcher con `ScrollView` y ajuste automático (`fitDialogToScreen`) para funcionar igual de bien en pantallas grandes y compactas (ej. Moto Edge 30 Pro y Poco X3 Pro). |
 | **Gestión segura de contenedores** | Botón **Eliminar** para quitar un contenedor/juego del launcher **sin borrar los archivos del juego** en el almacenamiento. |
@@ -50,7 +50,8 @@ El objetivo de **Winlator WoW** es optimizar la experiencia táctil, el launcher
 - **Menos bloqueos en ciudades (Orgrimmar):**
   - El puente RGB ya no ejecuta `glReadPixels` cada `220ms`; ahora usa `450ms` con el puente activo y `1200ms` cuando no se detecta, evitando stalls síncronos de GPU.
   - Turnip deja de forzar `TU_DEBUG=sysmem` en Adreno 730/740 y el modo de presentación por defecto pasa de `mailbox` a `FIFO`.
-- **Firma permanente** (`keystore/caprimedina-debug.jks`, SHA-256 `5231aa61…`) para instalar actualizaciones encima sin desinstalar.
+
+> **Importante:** esta versión requiere que desinstales la versión anterior de Winlator/Winlator WoW antes de instalar el APK.
 
 ---
 
