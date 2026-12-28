@@ -35,13 +35,13 @@ public class SeekBar extends AppCompatImageView {
     private OnValueChangeListener onValueChangeListener;
     private OnValueChangeListener onValueDragListener;
     private float textSize = UnitUtils.dpToPx(16);
-    private final int textColor = 0xff737373;
+    private final int textColor = 0xffB5A486;
     private final float barHeight = UnitUtils.dpToPx(6);
     private final float thumbSize = UnitUtils.dpToPx(20);
     private final float thumbRadius;
     private final RectF rect = new RectF();
     private String suffix;
-    private final int colorPrimary = 0xffd7d7d7;
+    private final int colorPrimary = 0xff3A2C18;
     private final int colorSecondary;
     private LinearGradient glossyEffectGradient;
 

@@ -15,7 +15,7 @@ import com.winlator.core.KeyValueSet;
 import com.winlator.core.StringUtils;
 
 public class TurnipConfigDialog extends ContentDialog {
-    private static final GPUHelper.VkPresentMode DEFAULT_PRESENT_MODE = GPUHelper.VkPresentMode.MAILBOX;
+    private static final GPUHelper.VkPresentMode DEFAULT_PRESENT_MODE = GPUHelper.VkPresentMode.FIFO;
 
     public TurnipConfigDialog(final View anchor) {
         super(anchor.getContext(), R.layout.turnip_config_dialog);
@@ -48,7 +48,8 @@ public class TurnipConfigDialog extends ContentDialog {
 
     private static boolean isForceSYSMEM(Context context) {
         short modelId = GPUHelper.getAdrenoModelId(context);
-        return modelId >= 700 && modelId != 710 && modelId != 720 && modelId != 732;
+        // A730/A740 class GPUs generally perform better without forcing sysmem.
+        return modelId >= 700 && modelId != 710 && modelId != 720 && modelId != 730 && modelId != 732 && modelId != 740;
     }
 
     private static boolean isForceGMEM(Context context) {

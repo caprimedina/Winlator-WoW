@@ -25,7 +25,7 @@ import com.winlator.core.UnitUtils;
 import java.util.Locale;
 
 public class ColorPickerView extends View implements View.OnClickListener {
-    private int[] palette = {0xff8f00, 0xd32f2f, 0x9575cd, 0x2e7d32, 0x00838f, 0x0277bd, 0x607d8b, 0x000000};
+    private int[] palette = {0xfff2ce, 0xffffff, 0xf7dc88, 0xe8bf62, 0xc79e47, 0x8c6b2d, 0x5a4524, 0x000000};
     private int currentColor = 0xffffff;
     private final Bitmap colorFrame;
 

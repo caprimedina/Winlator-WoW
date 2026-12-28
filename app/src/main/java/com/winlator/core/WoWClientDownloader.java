@@ -21,16 +21,23 @@ import com.winlator.R;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Enumeration;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -43,6 +50,29 @@ public abstract class WoWClientDownloader {
     public static final String RAR_DRIVE_FILE_ID = "1VEz49fAzwu2FdeOaG06CzBiVtej_ROBi";
     public static final String RAR_DRIVE_VIEW_URL = "https://drive.google.com/file/d/" + RAR_DRIVE_FILE_ID + "/view?usp=drive_link";
     public static final String RAR_DRIVE_DIRECT_URL = "https://drive.usercontent.google.com/download?id=" + RAR_DRIVE_FILE_ID + "&export=download&confirm=t";
+
+    // Lista de mirrors (enlaces directos) en orden de prioridad.
+    // Añade aquí copias alternativas (Archive.org, Cloudflare R2, otros IDs de Google Drive, etc.)
+    // para que, si un enlace alcanza su cuota de descarga, Winlator salte automáticamente al siguiente.
+    public static final String[] ZIP_MIRROR_URLS = new String[] {
+        ZIP_DRIVE_DIRECT_URL,
+    };
+
+    public static final String[] RAR_MIRROR_URLS = new String[] {
+        RAR_DRIVE_DIRECT_URL,
+    };
+
+    private static final Pattern FORM_ACTION_PATTERN = Pattern.compile("<form[^>]+action=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE);
+    private static final Pattern INPUT_TAG_PATTERN = Pattern.compile("<input[^>]+>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ATTR_NAME_PATTERN = Pattern.compile("name=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ATTR_VALUE_PATTERN = Pattern.compile("value=[\"']([^\"']*)[\"']", Pattern.CASE_INSENSITIVE);
+    private static final Pattern CONFIRM_LINK_PATTERN = Pattern.compile("href=[\"']([^\"']*confirm=[^\"']+)[\"']", Pattern.CASE_INSENSITIVE);
+
+    private static class OpenResult {
+        HttpURLConnection conn;
+        boolean quotaExceeded;
+        String errorMessage;
+    }
 
     public static void startDownload(final Activity activity, final Callback<File> onWowExeReady) {
         final Dialog dialog = new Dialog(activity);
@@ -82,7 +112,7 @@ public abstract class WoWClientDownloader {
         TextView btZip = makeStyledButton(activity, activity.getString(R.string.wow_download_zip_btn), true, btnH, btnPadH);
         btZip.setOnClickListener((v) -> {
             dialog.dismiss();
-            runDownloadFlow(activity, ZIP_DRIVE_DIRECT_URL, ZIP_DRIVE_VIEW_URL, "WoW_3.3.5.zip", onWowExeReady);
+            runDownloadFlow(activity, ZIP_MIRROR_URLS, ZIP_DRIVE_VIEW_URL, "WoW_3.3.5.zip", onWowExeReady);
         });
         LinearLayout.LayoutParams zipLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, btnH);
         zipLp.bottomMargin = gap;
@@ -92,7 +122,7 @@ public abstract class WoWClientDownloader {
         btRar.setTextColor(0xFFF7DC88);
         btRar.setOnClickListener((v) -> {
             dialog.dismiss();
-            runDownloadFlow(activity, RAR_DRIVE_DIRECT_URL, RAR_DRIVE_VIEW_URL, "WoW_3.3.5.rar", onWowExeReady);
+            runDownloadFlow(activity, RAR_MIRROR_URLS, RAR_DRIVE_VIEW_URL, "WoW_3.3.5.rar", onWowExeReady);
         });
         LinearLayout.LayoutParams rarLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, btnH);
         rarLp.bottomMargin = (int)UnitUtils.dpToPx(12);
@@ -133,7 +163,7 @@ public abstract class WoWClientDownloader {
         AppUtils.fitDialogToScreen(dialog, 470, 0);
     }
 
-    private static void showStyledDialog(
+    private static Dialog showStyledDialog(
             final Activity activity,
             String title,
             String message,
@@ -216,6 +246,7 @@ public abstract class WoWClientDownloader {
         dialog.setContentView(sc);
         dialog.show();
         AppUtils.fitDialogToScreen(dialog, 440, 0);
+        return dialog;
     }
 
     private static TextView makeStyledButton(Activity activity, String text, boolean primary, int heightPx, int padHPx) {
@@ -339,11 +370,13 @@ public abstract class WoWClientDownloader {
             mainHandler.post(() -> {
                 if (dialog.isShowing()) dialog.dismiss();
                 if (foundExe != null) {
-                    AppUtils.showToast(activity, "¡" + finalBaseName + " instalado! Configurando contenedor...");
-                    if (onGameExeReady != null) onGameExeReady.call(foundExe);
+                    promptKeepOrDeleteArchive(activity, zipFile, finalBaseName, () -> {
+                        AppUtils.showToast(activity, "¡" + finalBaseName + " instalado! Configurando contenedor...");
+                        if (onGameExeReady != null) onGameExeReady.call(foundExe);
+                    });
                 }
                 else {
-                    showStyledDialog(
+                    promptKeepOrDeleteArchive(activity, zipFile, finalBaseName, () -> showStyledDialog(
                         activity,
                         "Extracción completada",
                         "Se extrajo en:\n" + targetDir.getAbsolutePath() + "\n\nUsa \"Buscar juego\" para elegir el archivo .exe manualmente.",
@@ -352,10 +385,46 @@ public abstract class WoWClientDownloader {
                         null,
                         null,
                         null
-                    );
+                    ));
                 }
             });
         });
+    }
+
+    private static void promptKeepOrDeleteArchive(final Activity activity, final File archiveFile, final String gameName, final Runnable onContinue) {
+        if (archiveFile == null || !archiveFile.isFile()) {
+            if (onContinue != null) onContinue.run();
+            return;
+        }
+        final String sizeText = formatSize(archiveFile.length());
+        Dialog d = showStyledDialog(
+            activity,
+            "¡" + gameName + " instalado!",
+            "Archivo ZIP: " + archiveFile.getName() + " (" + sizeText + ")\n\n" +
+            "¿Quieres eliminar el archivo ZIP para liberar espacio o mantenerlo guardado?",
+            "Eliminar ZIP",
+            () -> {
+                boolean deleted = false;
+                try {
+                    deleted = archiveFile.delete();
+                }
+                catch (Exception ignored) {}
+                if (deleted) {
+                    AppUtils.showToast(activity, "ZIP eliminado · Liberados " + sizeText);
+                }
+                else {
+                    AppUtils.showToast(activity, "No se pudo eliminar el archivo ZIP");
+                }
+                if (onContinue != null) onContinue.run();
+            },
+            "Mantener ZIP",
+            () -> {
+                if (onContinue != null) onContinue.run();
+            },
+            null
+        );
+        d.setCancelable(false);
+        d.setCanceledOnTouchOutside(false);
     }
 
     private static File findAnyGameExe(File dir, int depth, int maxDepth) {
@@ -392,7 +461,7 @@ public abstract class WoWClientDownloader {
         }
     }
 
-    private static void runDownloadFlow(final Activity activity, final String directUrl, final String viewUrl, final String defaultFilename, final Callback<File> onWowExeReady) {
+    private static void runDownloadFlow(final Activity activity, final String[] mirrorUrls, final String viewUrl, final String defaultFilename, final Callback<File> onWowExeReady) {
         final File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
         if (!downloadsDir.isDirectory()) downloadsDir.mkdirs();
         final File archiveFile = new File(downloadsDir, defaultFilename);
@@ -465,10 +534,44 @@ public abstract class WoWClientDownloader {
         Executors.newSingleThreadExecutor().execute(() -> {
             HttpURLConnection conn = null;
             try {
-                conn = openFollowingRedirects(directUrl, 6);
+                boolean anyQuotaExceeded = false;
+                if (mirrorUrls != null) {
+                    for (int m = 0; m < mirrorUrls.length; m++) {
+                        if (cancelled.get()) break;
+                        String candidate = mirrorUrls[m];
+                        if (candidate == null || candidate.trim().isEmpty()) continue;
+
+                        if (m > 0) {
+                            final int mirrorNum = m + 1;
+                            final int mirrorTotal = mirrorUrls.length;
+                            mainHandler.post(() -> {
+                                progressBar.setIndeterminate(true);
+                                tvStatus.setText(String.format(Locale.ENGLISH,
+                                    "Mirror anterior no disponible. Probando mirror %d/%d...", mirrorNum, mirrorTotal));
+                            });
+                        }
+
+                        OpenResult res = openMirrorConnection(candidate.trim(), 6);
+                        if (res.conn != null) {
+                            conn = res.conn;
+                            break;
+                        }
+                        if (res.quotaExceeded) anyQuotaExceeded = true;
+                    }
+                }
+
+                if (cancelled.get()) {
+                    mainHandler.post(() -> {
+                        if (dialog.isShowing()) dialog.dismiss();
+                    });
+                    return;
+                }
+
                 if (conn == null) {
-                    finishWithError(activity, mainHandler, dialog, archiveFile, viewUrl,
-                        activity.getString(R.string.wow_download_failed_browser));
+                    String errMsg = anyQuotaExceeded
+                        ? activity.getString(R.string.wow_download_drive_html_error)
+                        : activity.getString(R.string.wow_download_failed_browser);
+                    finishWithError(activity, mainHandler, dialog, archiveFile, viewUrl, errMsg);
                     return;
                 }
 
@@ -582,13 +685,15 @@ public abstract class WoWClientDownloader {
                     final File wowExe = findWowExe(gamesDir, 0, 3);
                     mainHandler.post(() -> {
                         if (dialog.isShowing()) dialog.dismiss();
-                        if (wowExe != null) {
-                            AppUtils.showToast(activity, R.string.wow_download_done);
-                            if (onWowExeReady != null) onWowExeReady.call(wowExe);
-                        }
-                        else {
-                            AppUtils.showToast(activity, R.string.wow_download_saved_manual);
-                        }
+                        promptKeepOrDeleteArchive(activity, finalArchive, "WoW 3.3.5", () -> {
+                            if (wowExe != null) {
+                                AppUtils.showToast(activity, R.string.wow_download_done);
+                                if (onWowExeReady != null) onWowExeReady.call(wowExe);
+                            }
+                            else {
+                                AppUtils.showToast(activity, R.string.wow_download_saved_manual);
+                            }
+                        });
                     });
                 }
                 else {
@@ -618,9 +723,63 @@ public abstract class WoWClientDownloader {
         });
     }
 
-    private static HttpURLConnection openFollowingRedirects(String urlStr, int maxRedirects) throws Exception {
+    private static OpenResult openMirrorConnection(String urlStr, int maxRedirects) {
+        OpenResult result = new OpenResult();
+        Map<String, String> cookies = new LinkedHashMap<>();
+        try {
+            HttpURLConnection conn = openFollowingRedirects(urlStr, maxRedirects, cookies);
+            if (conn == null) {
+                result.errorMessage = "No se pudo conectar al mirror";
+                return result;
+            }
+
+            String contentType = conn.getContentType();
+            if (contentType != null && contentType.toLowerCase(Locale.ENGLISH).contains("text/html")) {
+                String html = readHtmlSnippet(conn, 65536);
+                String currentUrl = conn.getURL() != null ? conn.getURL().toString() : urlStr;
+                conn.disconnect();
+
+                if (isDriveQuotaHtml(html)) {
+                    result.quotaExceeded = true;
+                    result.errorMessage = "Cuota de descarga excedida";
+                    return result;
+                }
+
+                // Intenta auto-confirmar el formulario HTML de aviso de virus de Google Drive
+                String confirmUrl = extractDriveConfirmUrl(currentUrl, html);
+                if (confirmUrl != null && !confirmUrl.isEmpty()) {
+                    HttpURLConnection retryConn = openFollowingRedirects(confirmUrl, maxRedirects, cookies);
+                    if (retryConn != null) {
+                        String retryType = retryConn.getContentType();
+                        if (retryType != null && retryType.toLowerCase(Locale.ENGLISH).contains("text/html")) {
+                            String retryHtml = readHtmlSnippet(retryConn, 65536);
+                            retryConn.disconnect();
+                            if (isDriveQuotaHtml(retryHtml)) {
+                                result.quotaExceeded = true;
+                            }
+                            result.errorMessage = "Respuesta HTML inesperada";
+                            return result;
+                        }
+                        result.conn = retryConn;
+                        return result;
+                    }
+                }
+
+                result.errorMessage = "El servidor devolvió una página HTML";
+                return result;
+            }
+
+            result.conn = conn;
+            return result;
+        }
+        catch (Exception e) {
+            result.errorMessage = e.getMessage();
+            return result;
+        }
+    }
+
+    private static HttpURLConnection openFollowingRedirects(String urlStr, int maxRedirects, Map<String, String> cookies) throws Exception {
         String current = urlStr;
-        String cookie = null;
         for (int i = 0; i <= maxRedirects; i++) {
             HttpURLConnection conn = (HttpURLConnection)new URL(current).openConnection();
             conn.setInstanceFollowRedirects(false);
@@ -630,13 +789,13 @@ public abstract class WoWClientDownloader {
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36");
             conn.setRequestProperty("Accept-Encoding", "identity");
             conn.setRequestProperty("Connection", "keep-alive");
-            if (cookie != null) conn.setRequestProperty("Cookie", cookie);
+            if (cookies != null && !cookies.isEmpty()) {
+                conn.setRequestProperty("Cookie", buildCookieHeader(cookies));
+            }
 
             int code = conn.getResponseCode();
-            String setCookie = conn.getHeaderField("Set-Cookie");
-            if (setCookie != null) {
-                int semi = setCookie.indexOf(';');
-                cookie = semi != -1 ? setCookie.substring(0, semi) : setCookie;
+            if (cookies != null) {
+                storeCookiesFromHeaders(conn, cookies);
             }
 
             if (code == HttpURLConnection.HTTP_MOVED_PERM ||
@@ -653,6 +812,102 @@ public abstract class WoWClientDownloader {
             conn.disconnect();
             return null;
         }
+        return null;
+    }
+
+    private static void storeCookiesFromHeaders(HttpURLConnection conn, Map<String, String> cookies) {
+        Map<String, java.util.List<String>> headers = conn.getHeaderFields();
+        if (headers == null) return;
+        for (Map.Entry<String, java.util.List<String>> entry : headers.entrySet()) {
+            String key = entry.getKey();
+            if (key == null || !key.equalsIgnoreCase("Set-Cookie")) continue;
+            for (String header : entry.getValue()) {
+                if (header == null) continue;
+                int semi = header.indexOf(';');
+                String pair = (semi != -1 ? header.substring(0, semi) : header).trim();
+                int eq = pair.indexOf('=');
+                if (eq > 0) {
+                    cookies.put(pair.substring(0, eq).trim(), pair.substring(eq + 1).trim());
+                }
+            }
+        }
+    }
+
+    private static String buildCookieHeader(Map<String, String> cookies) {
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, String> e : cookies.entrySet()) {
+            if (sb.length() > 0) sb.append("; ");
+            sb.append(e.getKey()).append('=').append(e.getValue());
+        }
+        return sb.toString();
+    }
+
+    private static String readHtmlSnippet(HttpURLConnection conn, int maxBytes) {
+        try (InputStream in = conn.getInputStream();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buf = new byte[4096];
+            int total = 0;
+            int read;
+            while (total < maxBytes && (read = in.read(buf, 0, Math.min(buf.length, maxBytes - total))) != -1) {
+                out.write(buf, 0, read);
+                total += read;
+            }
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
+        catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static boolean isDriveQuotaHtml(String html) {
+        if (html == null || html.isEmpty()) return false;
+        String lower = html.toLowerCase(Locale.ENGLISH);
+        return lower.contains("too many users have viewed or downloaded") ||
+               lower.contains("quota exceeded") ||
+               lower.contains("demasiados usuarios") ||
+               lower.contains("cuota de descarga") ||
+               lower.contains("cannot view or download this file");
+    }
+
+    private static String extractDriveConfirmUrl(String baseUrl, String html) {
+        if (html == null || html.isEmpty()) return null;
+        try {
+            // 1) Formulario moderno de drive.usercontent.google.com (<form action="..."> + <input ...>)
+            Matcher formMatcher = FORM_ACTION_PATTERN.matcher(html);
+            if (formMatcher.find()) {
+                String action = formMatcher.group(1).replace("&amp;", "&");
+                String actionUrl = new URL(new URL(baseUrl), action).toString();
+                StringBuilder query = new StringBuilder();
+                Matcher inputMatcher = INPUT_TAG_PATTERN.matcher(html);
+                while (inputMatcher.find()) {
+                    String tag = inputMatcher.group();
+                    Matcher nameMatcher = ATTR_NAME_PATTERN.matcher(tag);
+                    if (!nameMatcher.find()) continue;
+                    String name = nameMatcher.group(1);
+                    String value = "";
+                    Matcher valueMatcher = ATTR_VALUE_PATTERN.matcher(tag);
+                    if (valueMatcher.find()) {
+                        value = valueMatcher.group(1).replace("&amp;", "&");
+                    }
+                    if (query.length() > 0) query.append('&');
+                    query.append(URLEncoder.encode(name, "UTF-8"))
+                         .append('=')
+                         .append(URLEncoder.encode(value, "UTF-8"));
+                }
+                if (query.length() > 0) {
+                    return actionUrl + (actionUrl.contains("?") ? "&" : "?") + query;
+                }
+                return actionUrl;
+            }
+
+            // 2) Enlace clásico href="...confirm=..."
+            Matcher linkMatcher = CONFIRM_LINK_PATTERN.matcher(html);
+            if (linkMatcher.find()) {
+                String href = linkMatcher.group(1).replace("&amp;", "&");
+                return new URL(new URL(baseUrl), href).toString();
+            }
+        }
+        catch (Exception ignored) {}
         return null;
     }
 

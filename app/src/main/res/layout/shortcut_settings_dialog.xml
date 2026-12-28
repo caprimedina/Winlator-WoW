@@ -141,7 +141,7 @@
                 android:layout_height="22dp"
                 android:layout_marginLeft="4dp"
                 android:src="@drawable/icon_help"
-                app:tint="#e0e0e0" />
+                app:tint="?attr/colorPrimaryVariant" />
         </LinearLayout>
 
         <LinearLayout
@@ -182,7 +182,9 @@
             android:layout_marginTop="8dp"
             android:layout_marginBottom="4dp"
             android:background="@drawable/tab_layout_background"
-            app:tabTextColor="?attr/tabTextColor"
+            app:tabIndicatorColor="?attr/colorAccent"
+            app:tabSelectedTextColor="?attr/colorPrimaryText"
+            app:tabTextColor="?attr/colorSecondaryText"
             app:tabGravity="center"
             app:tabMode="auto">
 

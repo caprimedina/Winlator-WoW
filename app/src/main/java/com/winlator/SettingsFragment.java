@@ -202,7 +202,7 @@ public class SettingsFragment extends Fragment {
         sbCursorSize.setValue(preferences.getFloat("cursor_scale", 1.0f) * 100);
 
         final ColorPickerView cpvCursorColor = view.findViewById(R.id.CPVCursorColor);
-        cpvCursorColor.setPalette(0xffffff, 0x000000, 0x651fff, 0xffea00, 0xff9100, 0xf50057, 0x00b0ff, 0x1de9b6);
+        cpvCursorColor.setPalette(0xfff2ce, 0xffffff, 0xf7dc88, 0xe8bf62, 0xc79e47, 0x8c6b2d, 0x5a4524, 0x000000);
         cpvCursorColor.setColor(preferences.getInt("cursor_color", 0xffffff));
 
         final Spinner sGamepadModel = view.findViewById(R.id.SGamepadModel);

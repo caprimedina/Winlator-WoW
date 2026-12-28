@@ -249,7 +249,7 @@ public class InputControlsView extends View {
             canvas.drawBitmap(backgroundBitmap, null, backgroundRect, paint);
             paint.setAlpha(255);
         }
-        else canvas.drawColor(Color.BLACK);
+        else canvas.drawColor(0xff0E0B08);
     }
 
     private void drawGrid(Canvas canvas) {
@@ -258,7 +258,7 @@ public class InputControlsView extends View {
         paint.setAntiAlias(false);
 
         boolean hasBackgroundImage = isBackgroundImageVisible();
-        paint.setColor(hasBackgroundImage ? 0x33FFFFFF : 0xff303030);
+        paint.setColor(hasBackgroundImage ? 0x33FFFFFF : 0xff2A2116);
 
         int width = getMaxWidth();
         int height = getMaxHeight();
@@ -270,7 +270,7 @@ public class InputControlsView extends View {
 
         float cx = Mathf.roundTo(width * 0.5f, snappingSize);
         float cy = Mathf.roundTo(height * 0.5f, snappingSize);
-        paint.setColor(hasBackgroundImage ? 0x55FFFFFF : 0xff424242);
+        paint.setColor(hasBackgroundImage ? 0x55FFFFFF : 0xff4A3820);
 
         for (int i = 0; i < width; i += snappingSize * 2) {
             canvas.drawLine(cx, i, cx, i + snappingSize, paint);
@@ -283,7 +283,7 @@ public class InputControlsView extends View {
     private void drawCursor(Canvas canvas) {
         paint.setStyle(Paint.Style.FILL);
         paint.setStrokeWidth(snappingSize * 0.0625f);
-        paint.setColor(0xffc62828);
+        paint.setColor(0xffE8BF62);
 
         paint.setAntiAlias(false);
         canvas.drawLine(0, cursor.y, getMaxWidth(), cursor.y, paint);
@@ -432,17 +432,17 @@ public class InputControlsView extends View {
         float cy = rect.centerY();
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(active ? 0xD41976D2 : 0x880E131C);
+        paint.setColor(active ? 0xD98C6B2D : 0x9915110D);
         canvas.drawRoundRect(rect, radius, radius, paint);
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(UnitUtils.dpToPx(1.25f));
-        paint.setColor(active ? 0xFF90CAF9 : 0xAAFFFFFF);
+        paint.setColor(active ? 0xFFF4D27A : 0xAA7D622D);
         canvas.drawRoundRect(rect, radius, radius, paint);
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(UnitUtils.dpToPx(2.0f));
-        paint.setColor(0xFFFFFFFF);
+        paint.setColor(0xFFFFF2CE);
 
         switch (index) {
             case TOOL_BUTTON_CURSOR: {
@@ -883,6 +883,10 @@ public class InputControlsView extends View {
                 return true;
             }
 
+            // Reconcilia dedos/estado del touchpad aunque este toque lo consuma un control en pantalla
+            // (así se sueltan clics que hayan quedado "pegados" al tocar la barra de acción o el joystick).
+            if (touchpadView != null) touchpadView.reconcilePointers(event);
+
             switch (actionMasked) {
                 case MotionEvent.ACTION_DOWN:
                 case MotionEvent.ACTION_POINTER_DOWN: {
@@ -947,7 +951,10 @@ public class InputControlsView extends View {
                     if (profile != null && showTouchscreenControls) {
                         for (ControlElement element : profile.getElements()) if (element.handleTouchUp(pointerId, x, y)) handled = true;
                     }
-                    if (!handled && touchpadView != null) touchpadView.onTouchEvent(event);
+                    // Siempre notificamos el levantamiento/cancelación al touchpad: si un dedo suyo
+                    // se levantó aquí, debe soltar el botón derecho del drag-mouselook aunque un control
+                    // haya consumido el evento.
+                    if (touchpadView != null) touchpadView.onTouchEvent(event);
                     break;
                 }
             }

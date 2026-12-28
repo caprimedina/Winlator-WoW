@@ -21,39 +21,61 @@
         <item name="radioButtonStyle">@style/RadioButton</item>
     </style>
     <style name="AppThemeLight" parent="@style/AppThemeBase">
-        <item name="colorAccent">#0288d1</item>
-        <item name="colorPrimary">#607d8b</item>
-        <item name="colorPrimaryDark">#455a64</item>
-        <item name="colorControlNormal">#e0e0e0</item>
-        <item name="colorPrimaryText">#424242</item>
-        <item name="colorSecondaryText">#757575</item>
-        <item name="colorPrimarySurface">#fafafa</item>
-        <item name="colorSecondarySurface">#ffffff</item>
-        <item name="colorPrimaryVariant">#607d8b</item>
-        <item name="colorSecondaryVariant">#d3dce0</item>
-        <item name="colorError">#ef5350</item>
-        <item name="popupMenuBackground">@drawable/content_dialog_background_light</item>
-        <item name="toolboxBackground">@drawable/toolbox_light</item>
-        <item name="panelBackground">@drawable/panel_background_light</item>
-        <item name="preloaderBackground">@drawable/preloader_background_light</item>
-        <item name="progressBarIndeterminateImage">@drawable/progress_bar_indeterminate_light</item>
+        <item name="android:windowBackground">@drawable/capri_window_bg</item>
+        <item name="android:colorBackground">#0E0B08</item>
+        <item name="android:navigationBarColor">#080604</item>
+        <item name="android:textColorPrimary">#F2DFB0</item>
+        <item name="android:textColorSecondary">#B5A486</item>
+        <item name="android:textColorTertiary">#B5A486</item>
+        <item name="android:textColorHint">#8C7A5C</item>
+        <item name="android:textColorLink">#F4D27A</item>
+        <item name="colorAccent">#E8BF62</item>
+        <item name="colorPrimary">#2A2014</item>
+        <item name="colorPrimaryDark">#120D08</item>
+        <item name="colorControlNormal">#C79E47</item>
+        <item name="colorControlActivated">#E8BF62</item>
+        <item name="colorControlHighlight">#33E8BF62</item>
+        <item name="android:colorControlHighlight">#33E8BF62</item>
+        <item name="colorPrimaryText">#F2DFB0</item>
+        <item name="colorSecondaryText">#B5A486</item>
+        <item name="colorPrimarySurface">#120E09</item>
+        <item name="colorSecondarySurface">#1B140C</item>
+        <item name="colorPrimaryVariant">#C79E47</item>
+        <item name="colorSecondaryVariant">#4A3820</item>
+        <item name="colorError">#EF5350</item>
+        <item name="popupMenuBackground">@drawable/capri_dialog_bg</item>
+        <item name="toolboxBackground">@drawable/capri_toolbox_bg</item>
+        <item name="panelBackground">@drawable/capri_panel_bg</item>
+        <item name="preloaderBackground">@drawable/capri_preloader_bg</item>
+        <item name="progressBarIndeterminateImage">@drawable/progress_bar_indeterminate_dark</item>
     </style>
     <style name="AppThemeDark" parent="@style/AppThemeBase">
-        <item name="colorAccent">#e8bf62</item>
-        <item name="colorPrimary">#2a2014</item>
-        <item name="colorPrimaryDark">#17120c</item>
-        <item name="colorControlNormal">#7d622d</item>
-        <item name="colorPrimaryText">#fafafa</item>
-        <item name="colorSecondaryText">#9e9e9e</item>
-        <item name="colorPrimarySurface">#1b1e21</item>
-        <item name="colorSecondarySurface">#2d3238</item>
-        <item name="colorPrimaryVariant">#56677a</item>
-        <item name="colorSecondaryVariant">#37424f</item>
-        <item name="colorError">#ef5350</item>
-        <item name="popupMenuBackground">@drawable/content_dialog_background_dark</item>
-        <item name="toolboxBackground">@drawable/toolbox_dark</item>
-        <item name="panelBackground">@drawable/panel_background_dark</item>
-        <item name="preloaderBackground">@drawable/preloader_background_dark</item>
+        <item name="android:windowBackground">@drawable/capri_window_bg</item>
+        <item name="android:colorBackground">#0E0B08</item>
+        <item name="android:navigationBarColor">#080604</item>
+        <item name="android:textColorPrimary">#F2DFB0</item>
+        <item name="android:textColorSecondary">#B5A486</item>
+        <item name="android:textColorTertiary">#B5A486</item>
+        <item name="android:textColorHint">#8C7A5C</item>
+        <item name="android:textColorLink">#F4D27A</item>
+        <item name="colorAccent">#E8BF62</item>
+        <item name="colorPrimary">#2A2014</item>
+        <item name="colorPrimaryDark">#120D08</item>
+        <item name="colorControlNormal">#C79E47</item>
+        <item name="colorControlActivated">#E8BF62</item>
+        <item name="colorControlHighlight">#33E8BF62</item>
+        <item name="android:colorControlHighlight">#33E8BF62</item>
+        <item name="colorPrimaryText">#F2DFB0</item>
+        <item name="colorSecondaryText">#B5A486</item>
+        <item name="colorPrimarySurface">#120E09</item>
+        <item name="colorSecondarySurface">#1B140C</item>
+        <item name="colorPrimaryVariant">#C79E47</item>
+        <item name="colorSecondaryVariant">#4A3820</item>
+        <item name="colorError">#EF5350</item>
+        <item name="popupMenuBackground">@drawable/capri_dialog_bg</item>
+        <item name="toolboxBackground">@drawable/capri_toolbox_bg</item>
+        <item name="panelBackground">@drawable/capri_panel_bg</item>
+        <item name="preloaderBackground">@drawable/capri_preloader_bg</item>
         <item name="progressBarIndeterminateImage">@drawable/progress_bar_indeterminate_dark</item>
     </style>
     <style name="AppThemeFullscreenLight" parent="@style/AppThemeLight">
@@ -140,20 +162,23 @@
     <style name="CheckBox" parent="@android:style/Widget.CompoundButton.CheckBox">
         <item name="android:textSize">16sp</item>
         <item name="android:textColor">?attr/colorPrimaryText</item>
+        <item name="android:buttonTint">@color/capri_control_tint</item>
     </style>
     <style name="RadioButton" parent="@android:style/Widget.CompoundButton.RadioButton">
         <item name="android:textSize">16sp</item>
         <item name="android:textColor">?attr/colorPrimaryText</item>
+        <item name="android:buttonTint">@color/capri_control_tint</item>
         <item name="android:paddingRight">8dp</item>
     </style>
     <style name="TitleTextAppearance" parent="android:TextAppearance">
-        <item name="android:textSize">18sp</item>
+        <item name="android:textSize">19sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:textColor">?attr/colorPrimaryText</item>
+        <item name="android:textColor">#F4D27A</item>
     </style>
     <style name="Toolbar" parent="@android:style/Widget.Toolbar">
-        <item name="android:background">?attr/colorPrimary</item>
-        <item name="titleTextColor">#ffffff</item>
+        <item name="android:background">@drawable/capri_toolbar_bg</item>
+        <item name="titleTextColor">#F4D27A</item>
+        <item name="subtitleTextColor">#B5A486</item>
         <item name="titleTextAppearance">@style/TitleTextAppearance</item>
     </style>
     <style name="BaseButton">
@@ -170,11 +195,13 @@
     </style>
     <style name="ButtonNeutral" parent="BaseButton">
         <item name="android:background">@drawable/button_neutral</item>
-        <item name="android:textColor">#ffffff</item>
+        <item name="android:textColor">#F2DFB0</item>
+        <item name="android:textStyle">bold</item>
     </style>
     <style name="ButtonPositive" parent="BaseButton">
         <item name="android:background">@drawable/button_positive</item>
-        <item name="android:textColor">#ffffff</item>
+        <item name="android:textColor">#1A1206</item>
+        <item name="android:textStyle">bold</item>
     </style>
     <style name="BaseImageButton">
         <item name="android:layout_width">42dp</item>
@@ -235,42 +262,43 @@
     <style name="FieldSetLabel">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:background">?attr/colorPrimarySurface</item>
+        <item name="android:background">?attr/colorSecondarySurface</item>
         <item name="android:orientation">vertical</item>
         <item name="android:paddingLeft">4dp</item>
         <item name="android:paddingRight">4dp</item>
         <item name="android:layout_marginLeft">8dp</item>
         <item name="android:textColor">?attr/colorPrimaryVariant</item>
+        <item name="android:textStyle">bold</item>
     </style>
     <style name="TableHead">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">28dp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:textColor">#ffffff</item>
+        <item name="android:textColor">#1A1206</item>
         <item name="android:paddingLeft">4dp</item>
         <item name="android:gravity">center_vertical</item>
     </style>
     <style name="TableHeadRightLine">
         <item name="android:layout_width">1dp</item>
         <item name="android:layout_height">match_parent</item>
-        <item name="android:background">#0278b8</item>
+        <item name="android:background">#6B5226</item>
     </style>
     <style name="TableHeadBottomLine">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">1dp</item>
-        <item name="android:background">#0278b8</item>
+        <item name="android:background">#8C6B2D</item>
     </style>
     <style name="TableBodyRightLine">
         <item name="android:layout_width">1dp</item>
         <item name="android:layout_height">match_parent</item>
-        <item name="android:background">?attr/colorControlNormal</item>
+        <item name="android:background">?attr/colorSecondaryVariant</item>
     </style>
     <style name="HelpButton">
         <item name="android:layout_width">22dp</item>
         <item name="android:layout_height">22dp</item>
         <item name="android:layout_marginLeft">4dp</item>
         <item name="android:src">@drawable/icon_help</item>
-        <item name="tint">#e0e0e0</item>
+        <item name="tint">?attr/colorPrimaryVariant</item>
     </style>
     <style name="Toolbox">
         <item name="android:layout_width">wrap_content</item>

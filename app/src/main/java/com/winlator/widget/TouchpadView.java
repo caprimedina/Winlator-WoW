@@ -20,7 +20,9 @@ import com.winlator.xserver.Pointer;
 import com.winlator.xserver.XServer;
 
 public class TouchpadView extends View implements View.OnCapturedPointerListener {
-    private static final byte MAX_FINGERS = 4;
+    // Android asigna pointer ids entre 0 y 31; indexamos por pointerId para no perder dedos si el id es >= 4.
+    private static final byte MAX_FINGERS = 32;
+    private static final int FOUR_FINGERS_TAP_COUNT = 4;
     private static final short MAX_TWO_FINGERS_SCROLL_DISTANCE = 350;
     public static final byte MAX_TAP_TRAVEL_DISTANCE = 10;
     public static final short MAX_TAP_MILLISECONDS = 200;
@@ -34,6 +36,11 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     private static final long MOUSELOOK_WARMUP_MS = 28L;
     private static final long MOUSELOOK_PAUSE_RESET_MS = 120L;
     private static final long MOUSELOOK_SEND_INTERVAL_MS = 8L;
+    // Cada cuánto verificamos que el dedo que sostiene el drag-mouselook siga realmente pulsado.
+    private static final long MOUSELOOK_WATCHDOG_INTERVAL_MS = 120L;
+    // Margen para que el juego registre un clic antes de soltar el botón.
+    private static final long TAP_RELEASE_DELAY_MS = 30L;
+    private static final long TAP_PRESS_DELAY_MS = 15L;
     private static final long DOUBLE_TAP_TIMEOUT_MS = 230L;
     private static final float DOUBLE_TAP_MAX_DISTANCE = 80.0f;
     private Runnable pendingSingleTap = null;
@@ -46,6 +53,12 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     private boolean moveCursorToTouchpoint = false;
     private Finger fingerPointerButtonLeft;
     private Finger fingerPointerButtonRight;
+    // Token por botón: una liberación diferida solo suelta el botón si nadie lo volvió a pulsar después.
+    // Evita que el release de un tap suelte el clic derecho que está sosteniendo el drag-mouselook.
+    private int leftButtonToken = 0;
+    private int rightButtonToken = 0;
+    // Generación de clics diferidos: se invalida al cancelar el gesto o entrar en drag-mouselook.
+    private int clickGeneration = 0;
     private float scrollAccumY = 0;
     private float accumDx = 0f;
     private float accumDy = 0f;
@@ -59,6 +72,17 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     private boolean dragMouselookEnabled = false;
     private boolean dragMouselookActive = false;
     private Finger dragMouselookFinger = null;
+    private final Runnable mouselookWatchdog = new Runnable() {
+        @Override
+        public void run() {
+            if (!dragMouselookActive) return;
+            if (!isAttachedToWindow() || !isEnabled() || !isTrackedFinger(dragMouselookFinger)) {
+                releaseDragMouselookButton();
+                return;
+            }
+            postDelayed(this, MOUSELOOK_WATCHDOG_INTERVAL_MS);
+        }
+    };
     private final XServer xServer;
     private Runnable fourFingersTapCallback;
     private final float[] xform = XForm.getInstance();
@@ -110,6 +134,7 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     }
 
     private class Finger {
+        private final int pointerId;
         private int x;
         private int y;
         private final int startX;
@@ -120,7 +145,8 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         private float carryY = 0;
         private final long touchTime;
 
-        public Finger(float x, float y) {
+        public Finger(int pointerId, float x, float y) {
+            this.pointerId = pointerId;
             float[] transformedPoint = XForm.transformPoint(xform, x, y);
             this.x = this.startX = this.lastX = (int)transformedPoint[0];
             this.y = this.startY = this.lastY = (int)transformedPoint[1];
@@ -179,7 +205,12 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         int actionIndex = event.getActionIndex();
         int pointerId = event.getPointerId(actionIndex);
         int actionMasked = event.getActionMasked();
-        if (pointerId >= MAX_FINGERS) return true;
+
+        if (actionMasked == MotionEvent.ACTION_CANCEL) {
+            releaseAllTouchState();
+            return true;
+        }
+        if (pointerId >= MAX_FINGERS && actionMasked != MotionEvent.ACTION_MOVE) return true;
 
         switch (actionMasked) {
             case MotionEvent.ACTION_DOWN:
@@ -187,15 +218,16 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
                 if (event.isFromSource(InputDevice.SOURCE_MOUSE)) return true;
                 releaseDragMouselookButton();
                 if (actionMasked == MotionEvent.ACTION_DOWN && event.getPointerCount() == 1) {
-                    for (byte i = 0; i < MAX_FINGERS; i++) fingers[i] = null;
-                    numFingers = 0;
+                    dropAllTrackedFingers();
                     resetMouselookAccumulators();
                     lastMouseSendTime = 0L;
                 }
                 scrollAccumY = 0;
                 scrolling = false;
-                if (fingers[pointerId] == null) numFingers++;
-                fingers[pointerId] = new Finger(event.getX(actionIndex), event.getY(actionIndex));
+                // Si el pointerId choca con un dedo viejo que quedó colgado, lo descartamos antes de reemplazarlo.
+                if (fingers[pointerId] != null) dropStaleFinger(fingers[pointerId]);
+                fingers[pointerId] = new Finger(pointerId, event.getX(actionIndex), event.getY(actionIndex));
+                numFingers++;
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (event.isFromSource(InputDevice.SOURCE_MOUSE)) {
@@ -222,9 +254,9 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
                                 handleFingerMove(fingers[i]);
                             }
                             else {
-                                handleFingerUp(fingers[i]);
-                                fingers[i] = null;
-                                numFingers--;
+                                // El dedo desapareció del evento sin ACTION_UP: lo tratamos como levantado
+                                // (libera drag-mouselook y botones asociados sin sintetizar taps).
+                                dropStaleFinger(fingers[i]);
                             }
                         }
                     }
@@ -233,18 +265,15 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
                 if (fingers[pointerId] != null) {
-                    fingers[pointerId].update(event.getX(actionIndex), event.getY(actionIndex));
-                    if (actionMasked == MotionEvent.ACTION_UP) handleFingerMove(fingers[pointerId]);
-                    handleFingerUp(fingers[pointerId]);
-                    fingers[pointerId] = null;
-                    numFingers--;
+                    Finger finger = fingers[pointerId];
+                    finger.update(event.getX(actionIndex), event.getY(actionIndex));
+                    if (actionMasked == MotionEvent.ACTION_UP) handleFingerMove(finger);
+                    handleFingerUp(finger);
+                    if (fingers[pointerId] == finger) {
+                        fingers[pointerId] = null;
+                        numFingers--;
+                    }
                 }
-                break;
-            case MotionEvent.ACTION_CANCEL:
-                cancelPendingSingleTap();
-                releaseDragMouselookButton();
-                for (byte i = 0; i < MAX_FINGERS; i++) fingers[i] = null;
-                numFingers = 0;
                 break;
         }
 
@@ -252,8 +281,9 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     }
 
     private void handleFingerUp(Finger finger1) {
-        boolean draggedLook = finger1 == dragMouselookFinger;
-        if (draggedLook || (dragMouselookActive && numFingers > 1)) releaseDragMouselookButton();
+        boolean draggedLook = finger1 == dragMouselookFinger || dragMouselookActive;
+        // Si el drag-mouselook sigue activo al levantarse un dedo, soltamos SIEMPRE el botón derecho.
+        if (dragMouselookActive) releaseDragMouselookButton();
 
         if (!draggedLook) {
             switch (numFingers) {
@@ -287,7 +317,7 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
                                 cancelPendingSingleTap();
                                 pendingSingleTap = () -> {
                                     pendingSingleTap = null;
-                                    if (!isAttachedToWindow() || !isEnabled()) return;
+                                    if (!isAttachedToWindow() || !isEnabled() || dragMouselookActive) return;
                                     boolean pressedNow = xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT) ||
                                                          xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_RIGHT);
                                     if (pressedNow) return;
@@ -296,12 +326,9 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
                                         tapClickAtTouchpoint(Pointer.Button.BUTTON_LEFT, true);
                                     }
                                     else {
+                                        final int token = ++leftButtonToken;
                                         xServer.injectPointerButtonPress(Pointer.Button.BUTTON_LEFT);
-                                        postDelayed(() -> {
-                                            if (isAttachedToWindow() && xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT)) {
-                                                xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
-                                            }
-                                        }, 30);
+                                        postDelayed(() -> releaseTimedButton(Pointer.Button.BUTTON_LEFT, token), TAP_RELEASE_DELAY_MS);
                                     }
                                 };
                                 postDelayed(pendingSingleTap, DOUBLE_TAP_TIMEOUT_MS);
@@ -325,10 +352,15 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
                     cancelPendingSingleTap();
                     lastTapTime = 0L;
                     if (fourFingersTapCallback != null) {
-                        for (byte i = 0; i < 4; i++) {
-                            if (fingers[i] != null && !fingers[i].isTap()) return;
+                        int tapCount = 0;
+                        boolean allTaps = true;
+                        for (byte i = 0; i < MAX_FINGERS; i++) {
+                            if (fingers[i] != null) {
+                                tapCount++;
+                                if (!fingers[i].isTap()) allTaps = false;
+                            }
                         }
-                        fourFingersTapCallback.run();
+                        if (allTaps && tapCount == FOUR_FINGERS_TAP_COUNT) fourFingersTapCallback.run();
                     }
                     break;
             }
@@ -343,6 +375,7 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     }
 
     private void cancelPendingSingleTap() {
+        clickGeneration++;
         if (pendingSingleTap != null) {
             removeCallbacks(pendingSingleTap);
             pendingSingleTap = null;
@@ -353,8 +386,11 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         if (!dragMouselookActive) return;
         dragMouselookActive = false;
         dragMouselookFinger = null;
+        removeCallbacks(mouselookWatchdog);
         resetMouselookAccumulators();
         lastMouseSendTime = System.currentTimeMillis() + 50L;
+        // Invalida cualquier liberación diferida anterior para que no suelte este botón antes de tiempo.
+        rightButtonToken++;
         xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT);
     }
 
@@ -373,17 +409,132 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         else xServer.injectPointerMoveDelta(dx, dy);
     }
 
-    private void tapClickAtTouchpoint(final Pointer.Button button, final boolean requireLeftEnabled) {
-        postDelayed(() -> {
-            if (isAttachedToWindow() && isEnabled() && (!requireLeftEnabled || pointerButtonLeftEnabled) && !xServer.pointer.isButtonPressed(button)) {
-                xServer.injectPointerButtonPress(button);
-                postDelayed(() -> {
-                    if (isAttachedToWindow() && xServer.pointer.isButtonPressed(button)) {
-                        xServer.injectPointerButtonRelease(button);
-                    }
-                }, 30);
+    private boolean isTrackedFinger(Finger finger) {
+        if (finger == null) return false;
+        for (byte i = 0; i < MAX_FINGERS; i++) {
+            if (fingers[i] == finger) return true;
+        }
+        return false;
+    }
+
+    // Suelta un botón solo si sigue siendo la pulsación que programó esta liberación diferida.
+    private void releaseTimedButton(Pointer.Button button, int token) {
+        int currentToken = button == Pointer.Button.BUTTON_LEFT ? leftButtonToken : rightButtonToken;
+        if (token != currentToken) return;
+        if (xServer.pointer.isButtonPressed(button)) xServer.injectPointerButtonRelease(button);
+    }
+
+    private void dropStaleFinger(Finger finger) {
+        if (finger == null) return;
+        if (finger == dragMouselookFinger) releaseDragMouselookButton();
+        releasePointerButtonLeft(finger);
+        releasePointerButtonRight(finger);
+        for (byte i = 0; i < MAX_FINGERS; i++) {
+            if (fingers[i] == finger) {
+                fingers[i] = null;
+                if (numFingers > 0) numFingers--;
             }
-        }, 15);
+        }
+    }
+
+    private void dropAllTrackedFingers() {
+        for (byte i = 0; i < MAX_FINGERS; i++) {
+            Finger finger = fingers[i];
+            if (finger != null) {
+                releasePointerButtonLeft(finger);
+                releasePointerButtonRight(finger);
+                fingers[i] = null;
+            }
+        }
+        numFingers = 0;
+        scrolling = false;
+        scrollAccumY = 0;
+    }
+
+    // Suelta de inmediato todo lo que el touchpad tenga pulsado (botones, drag-mouselook, taps pendientes).
+    private void releaseAllTouchState() {
+        if (fingers == null) return;
+        cancelPendingSingleTap();
+        lastTapTime = 0L;
+        mouseMoveFinger = null;
+        releaseDragMouselookButton();
+        for (byte i = 0; i < MAX_FINGERS; i++) fingers[i] = null;
+        numFingers = 0;
+        scrolling = false;
+        scrollAccumY = 0;
+        resetMouselookAccumulators();
+
+        if (fingerPointerButtonLeft != null) {
+            fingerPointerButtonLeft = null;
+            leftButtonToken++;
+            if (xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT)) {
+                xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
+            }
+        }
+        if (fingerPointerButtonRight != null) {
+            fingerPointerButtonRight = null;
+            rightButtonToken++;
+            if (xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_RIGHT)) {
+                xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT);
+            }
+        }
+    }
+
+    /**
+     * Protección contra clics "pegados": InputControlsView consume algunos toques (barra de acción,
+     * joystick, botones en pantalla) sin reenviarlos a TouchpadView. Este método reconcilia el estado
+     * del touchpad con el evento real para detectar dedos que se levantaron sin que llegara su ACTION_UP
+     * y soltar de inmediato el botón derecho del drag-mouselook.
+     */
+    public void reconcilePointers(MotionEvent event) {
+        if (fingers == null || event == null) return;
+        int actionMasked = event.getActionMasked();
+
+        if (actionMasked == MotionEvent.ACTION_CANCEL) {
+            releaseAllTouchState();
+            return;
+        }
+
+        if (actionMasked == MotionEvent.ACTION_DOWN) {
+            // Un ACTION_DOWN siempre inicia un gesto nuevo: cualquier dedo que creamos tener pulsado ya no existe.
+            if (dragMouselookActive) releaseDragMouselookButton();
+            if (numFingers > 0) {
+                cancelPendingSingleTap();
+                lastTapTime = 0L;
+                dropAllTrackedFingers();
+                resetMouselookAccumulators();
+            }
+            return;
+        }
+
+        if (actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+            int downPointerId = event.getPointerId(event.getActionIndex());
+            // El id se está pulsando justo ahora: si lo teníamos ocupado por un dedo obsoleto, lo descartamos.
+            if (downPointerId >= 0 && downPointerId < MAX_FINGERS && fingers[downPointerId] != null) {
+                dropStaleFinger(fingers[downPointerId]);
+            }
+        }
+
+        for (byte i = 0; i < MAX_FINGERS; i++) {
+            Finger finger = fingers[i];
+            if (finger != null && event.findPointerIndex(i) < 0) dropStaleFinger(finger);
+        }
+
+        if (dragMouselookActive && !isTrackedFinger(dragMouselookFinger)) releaseDragMouselookButton();
+    }
+
+    private void tapClickAtTouchpoint(final Pointer.Button button, final boolean requireLeftEnabled) {
+        final int generation = clickGeneration;
+        postDelayed(() -> {
+            if (generation != clickGeneration) return;
+            if (!isAttachedToWindow() || !isEnabled()) return;
+            if (button == Pointer.Button.BUTTON_LEFT && requireLeftEnabled && !pointerButtonLeftEnabled) return;
+            if (button == Pointer.Button.BUTTON_RIGHT && dragMouselookActive) return;
+            if (xServer.pointer.isButtonPressed(button)) return;
+            final int token = button == Pointer.Button.BUTTON_LEFT ? ++leftButtonToken : ++rightButtonToken;
+            xServer.injectPointerButtonPress(button);
+            postDelayed(() -> releaseTimedButton(button, token), TAP_RELEASE_DELAY_MS);
+        }, TAP_PRESS_DELAY_MS);
     }
 
     private void triggerRightClick(boolean delayForRelativeSync) {
@@ -391,13 +542,10 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         if (delayForRelativeSync) {
             tapClickAtTouchpoint(Pointer.Button.BUTTON_RIGHT, false);
         }
-        else if (!xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_RIGHT)) {
+        else if (!dragMouselookActive && !xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_RIGHT)) {
+            final int token = ++rightButtonToken;
             xServer.injectPointerButtonPress(Pointer.Button.BUTTON_RIGHT);
-            postDelayed(() -> {
-                if (isAttachedToWindow() && xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_RIGHT)) {
-                    xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT);
-                }
-            }, 30);
+            postDelayed(() -> releaseTimedButton(Pointer.Button.BUTTON_RIGHT, token), TAP_RELEASE_DELAY_MS);
         }
     }
 
@@ -468,6 +616,10 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         if (!xServer.isRelativeMouseMovement()) {
             xServer.injectPointerMove(finger.startX, finger.startY);
         }
+        // Cancela taps diferidos (p. ej. el clic derecho de un doble tap) para que su liberación
+        // programada no suelte el botón derecho que estamos empezando a sostener ahora.
+        cancelPendingSingleTap();
+        rightButtonToken++;
         xServer.injectPointerButtonPress(Pointer.Button.BUTTON_RIGHT);
         dragMouselookActive = true;
         dragMouselookFinger = finger;
@@ -475,6 +627,8 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         finger.lastY = finger.y;
         resetMouselookAccumulators();
         lastMouseSendTime = System.currentTimeMillis();
+        removeCallbacks(mouselookWatchdog);
+        postDelayed(mouselookWatchdog, MOUSELOOK_WATCHDOG_INTERVAL_MS);
     }
 
     private void sendMouselookDelta(Finger finger) {
@@ -536,7 +690,7 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     public void mouseMove(float x, float y, int action) {
         switch (action) {
             case MotionEvent.ACTION_DOWN:
-                mouseMoveFinger = new Finger(x, y);
+                mouseMoveFinger = new Finger(-1, x, y);
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (mouseMoveFinger != null) {
@@ -560,6 +714,7 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
 
     private void pressPointerButtonLeft(Finger finger) {
         if (isEnabled() && pointerButtonLeftEnabled && !xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT)) {
+            leftButtonToken++;
             xServer.injectPointerButtonPress(Pointer.Button.BUTTON_LEFT);
             fingerPointerButtonLeft = finger;
         }
@@ -567,27 +722,24 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
 
     private void pressPointerButtonRight(Finger finger) {
         if (isEnabled() && pointerButtonRightEnabled && !xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_RIGHT)) {
+            rightButtonToken++;
             xServer.injectPointerButtonPress(Pointer.Button.BUTTON_RIGHT);
             fingerPointerButtonRight = finger;
         }
     }
 
     private void releasePointerButtonLeft(final Finger finger) {
-        if (isEnabled() && pointerButtonLeftEnabled && finger == fingerPointerButtonLeft && xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_LEFT)) {
-            postDelayed(() -> {
-                xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_LEFT);
-                fingerPointerButtonLeft = null;
-            }, 30);
-        }
+        if (finger == null || finger != fingerPointerButtonLeft) return;
+        fingerPointerButtonLeft = null;
+        final int token = ++leftButtonToken;
+        postDelayed(() -> releaseTimedButton(Pointer.Button.BUTTON_LEFT, token), TAP_RELEASE_DELAY_MS);
     }
 
     private void releasePointerButtonRight(final Finger finger) {
-        if (isEnabled() && pointerButtonRightEnabled && finger == fingerPointerButtonRight && xServer.pointer.isButtonPressed(Pointer.Button.BUTTON_RIGHT)) {
-            postDelayed(() -> {
-                xServer.injectPointerButtonRelease(Pointer.Button.BUTTON_RIGHT);
-                fingerPointerButtonRight = null;
-            }, 30);
-        }
+        if (finger == null || finger != fingerPointerButtonRight) return;
+        fingerPointerButtonRight = null;
+        final int token = ++rightButtonToken;
+        postDelayed(() -> releaseTimedButton(Pointer.Button.BUTTON_RIGHT, token), TAP_RELEASE_DELAY_MS);
     }
 
     public void setSensitivity(float sensitivity) {
@@ -634,14 +786,26 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
 
     @Override
     public void setEnabled(boolean enabled) {
-        if (!enabled) releaseDragMouselookButton();
+        if (!enabled) releaseAllTouchState();
         super.setEnabled(enabled);
     }
 
     @Override
     protected void onDetachedFromWindow() {
-        releaseDragMouselookButton();
+        releaseAllTouchState();
         super.onDetachedFromWindow();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (!hasWindowFocus) releaseAllTouchState();
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != VISIBLE) releaseAllTouchState();
     }
 
     public boolean onExternalMouseEvent(MotionEvent event) {

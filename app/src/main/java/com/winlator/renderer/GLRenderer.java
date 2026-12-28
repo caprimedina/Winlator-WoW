@@ -142,8 +142,10 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
         if (listener == null || surfaceWidth < 64 || surfaceHeight < 64) return;
 
         long now = android.os.SystemClock.uptimeMillis();
-        // Throttle glReadPixels to avoid synchronous GPU pipeline stalls in crowded WoW areas
-        if (now - capriLastSampleMs < 220) return;
+        // Throttle glReadPixels to avoid synchronous GPU pipeline stalls in crowded WoW areas.
+        // When the bridge was not detected recently, back off harder to keep frame pacing stable.
+        long interval = capriWasValid ? 450 : 1200;
+        if (now - capriLastSampleMs < interval) return;
         capriLastSampleMs = now;
 
         int vpX = fullscreen ? 0 : viewTransformation.viewOffsetX;
@@ -234,7 +236,7 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
                 vpX, androidVpTop, vpW, vpH
             );
         }
-        else if (capriWasValid && (now - capriLastValidMs > 1800)) {
+        else if (capriWasValid && (now - capriLastValidMs > 2500)) {
             capriWasValid = false;
             capriLastStateHash = 0;
             listener.onBridgeFrame(false, false, false, 0,0,0,0, 0,0,0,0, false,0,0,0,0, false,0,0,0,0, false,0,0,0,0, 0,0,0,0);

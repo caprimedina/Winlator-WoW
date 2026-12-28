@@ -380,7 +380,8 @@ public abstract class AppUtils {
         textView.setLayoutParams(params);
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         textView.setText("DEBUG VERSION");
-        textView.setBackgroundColor(0x88ffffff);
+        textView.setTextColor(0xFFE8BF62);
+        textView.setBackgroundColor(0xCC1B140C);
         return textView;
     }
 

@@ -12,8 +12,19 @@ android {
         versionName "11.3"
     }
 
+    signingConfigs {
+        // Firma permanente de Caprimedina: no depende de ~/.android/debug.keystore
+        caprimedina {
+            storeFile rootProject.file('keystore/caprimedina-debug.jks')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
     buildTypes {
         debug {
+            signingConfig signingConfigs.caprimedina
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
 

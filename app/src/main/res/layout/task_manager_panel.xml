@@ -37,5 +37,5 @@
         android:layout_margin="3dp"
         android:visibility="gone"
         android:src="@drawable/panel_corner_arrow"
-        app:tint="?attr/colorSecondaryVariant" />
+        app:tint="?attr/colorAccent" />
 </FrameLayout>

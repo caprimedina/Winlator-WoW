@@ -35,6 +35,6 @@
         app:headerLayout="@layout/main_menu_header"
         app:itemIconTint="?attr/colorAccent"
         app:itemTextColor="?attr/colorPrimaryText"
-        android:background="?attr/colorSecondarySurface"
+        android:background="@drawable/capri_drawer_bg"
         app:menu="@menu/main_menu"/>
 </androidx.drawerlayout.widget.DrawerLayout>
