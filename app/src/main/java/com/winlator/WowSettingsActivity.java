@@ -32,6 +32,8 @@ import com.winlator.core.DefaultVersion;
 import com.winlator.core.EnvVars;
 import com.winlator.core.GeneralComponents;
 import com.winlator.core.LocaleHelper;
+import com.winlator.core.PerformanceOptimizer;
+import com.winlator.core.RootBooster;
 import com.winlator.core.StringUtils;
 import com.winlator.core.WineRegistryEditor;
 import com.winlator.core.WineUtils;
@@ -84,6 +86,8 @@ public class WowSettingsActivity extends AppCompatActivity {
     private SeekBar sbCursorSpeed, sbCursorSize;
     private CheckBox cbMoveCursor, cbHideCursor, cbCapturePointer, cbWineDebug;
     private CheckBox cbAndroidClipboard, cbAndroidBrowser, cbBgProtection, cbBgWakelock;
+    private CheckBox cbRootBoost;
+    private TextView tvRootBoostStatus;
     private Spinner sBox64Logs, sLanguage;
 
     @Override
@@ -182,6 +186,8 @@ public class WowSettingsActivity extends AppCompatActivity {
         cbAndroidBrowser = findViewById(R.id.CBAndroidBrowser);
         cbBgProtection = findViewById(R.id.CBBackgroundProtection);
         cbBgWakelock = findViewById(R.id.CBBackgroundWakelock);
+        cbRootBoost = findViewById(R.id.CBRootBoost);
+        tvRootBoostStatus = findViewById(R.id.TVRootBoostStatus);
         sBox64Logs = findViewById(R.id.SBox64Logs);
         sLanguage = findViewById(R.id.SLanguage);
 
@@ -196,6 +202,7 @@ public class WowSettingsActivity extends AppCompatActivity {
             dialog.show();
         });
         findViewById(R.id.BTAddEnvVar).setOnClickListener((v) -> (new AddEnvVarDialog(this, envVarsView)).show());
+        findViewById(R.id.BTAutoOptimize).setOnClickListener((v) -> runAutoOptimize());
 
         findViewById(R.id.BTOpenControlsEditor).setOnClickListener((v) -> {
             Intent intent = new Intent(this, MainActivity.class);
@@ -237,6 +244,18 @@ public class WowSettingsActivity extends AppCompatActivity {
         cbAndroidBrowser.setChecked(preferences.getBoolean("open_android_browser_from_wine", true));
         cbBgProtection.setChecked(preferences.getBoolean("enable_background_protection", false));
         cbBgWakelock.setChecked(preferences.getBoolean("enable_background_wakelock", false));
+        cbRootBoost.setChecked(preferences.getBoolean(RootBooster.PREF_ENABLE_ROOT_BOOST, true));
+        new Thread(() -> {
+            final boolean hasRoot = RootBooster.isRootAvailable();
+            runOnUiThread(() -> {
+                if (tvRootBoostStatus != null) {
+                    tvRootBoostStatus.setText(hasRoot
+                        ? "Root detectado: se aplicará al iniciar el juego y se restaurará al salir."
+                        : "Sin root detectado: esta opción solo surtirá efecto en equipos con acceso root.");
+                    tvRootBoostStatus.setTextColor(hasRoot ? 0xFFF4D27A : 0xFF857559);
+                }
+            });
+        }).start();
         sBox64Logs.setSelection(preferences.getInt("box64_logs", 0));
 
         oldLanguageIndex = LocaleHelper.getLocaleIndex(this);
@@ -339,6 +358,43 @@ public class WowSettingsActivity extends AppCompatActivity {
         sMouseWarpOverride.setSelection(warpIdx);
     }
 
+    private void runAutoOptimize() {
+        final PerformanceOptimizer.Profile profile = PerformanceOptimizer.detect(this);
+        final View rootView = getWindow().getDecorView();
+
+        if (container != null) {
+            graphicsDriverPicker = new GraphicsDriverPicker(
+                findViewById(R.id.LLGraphicsDriver),
+                profile.graphicsDriver,
+                ""
+            );
+            dxWrapperPicker = new DXWrapperPicker(
+                findViewById(R.id.LLDXWrapper),
+                graphicsDriverPicker,
+                profile.dxWrapper,
+                ""
+            );
+
+            sStartupSelection.setSelection(profile.startupSelection);
+            Box64PresetManager.loadSpinner(sBox64Preset, profile.box64Preset);
+            cpuListView.setCheckedCPUList(profile.cpuList);
+            cpuListViewWoW64.setCheckedCPUList(profile.cpuListWoW64);
+
+            EnvVars currentEnv = new EnvVars(envVarsView.getEnvVars());
+            PerformanceOptimizer.applyRecommendedEnvVars(currentEnv);
+            envVarsView.setEnvVars(currentEnv);
+        }
+        else {
+            Box64PresetManager.loadSpinner(sBox64Preset, profile.box64Preset);
+        }
+
+        ContentDialog dialog = new ContentDialog(this);
+        dialog.setTitle("Perfil optimizado aplicado");
+        dialog.setMessage(profile.summary + "\n\nPulsa Guardar para conservar los cambios.");
+        dialog.findViewById(R.id.BTCancel).setVisibility(View.GONE);
+        dialog.show();
+    }
+
     private void saveSettings() {
         // Save global Winlator preferences
         SharedPreferences.Editor editor = preferences.edit();
@@ -352,6 +408,7 @@ public class WowSettingsActivity extends AppCompatActivity {
         editor.putBoolean("open_android_browser_from_wine", cbAndroidBrowser.isChecked());
         editor.putBoolean("enable_background_protection", cbBgProtection.isChecked());
         editor.putBoolean("enable_background_wakelock", cbBgWakelock.isChecked());
+        editor.putBoolean(RootBooster.PREF_ENABLE_ROOT_BOOST, cbRootBoost.isChecked());
         editor.putInt("box64_logs", sBox64Logs.getSelectedItemPosition());
         editor.putString("box64_preset", Box64PresetManager.getSpinnerSelectedId(sBox64Preset));
         if (sBox64Version.getSelectedItem() != null) {

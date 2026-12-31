@@ -43,10 +43,17 @@ import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 
 public abstract class WoWClientDownloader {
-    public static final String ZIP_DRIVE_FILE_ID = "1QcDMYm1zvfRQHIazu1hNHn91V9nONtlc";
+    // ZIP recomendado (principal)
+    public static final String ZIP_DRIVE_FILE_ID = "1STIJsphQs447iS0MglPhGVBc4QGFWx4d";
     public static final String ZIP_DRIVE_VIEW_URL = "https://drive.google.com/file/d/" + ZIP_DRIVE_FILE_ID + "/view?usp=drive_link";
     public static final String ZIP_DRIVE_DIRECT_URL = "https://drive.usercontent.google.com/download?id=" + ZIP_DRIVE_FILE_ID + "&export=download&confirm=t";
 
+    // ZIP alternativo (opcional / respaldo)
+    public static final String ZIP_ALT_DRIVE_FILE_ID = "1QcDMYm1zvfRQHIazu1hNHn91V9nONtlc";
+    public static final String ZIP_ALT_DRIVE_VIEW_URL = "https://drive.google.com/file/d/" + ZIP_ALT_DRIVE_FILE_ID + "/view?usp=drive_link";
+    public static final String ZIP_ALT_DRIVE_DIRECT_URL = "https://drive.usercontent.google.com/download?id=" + ZIP_ALT_DRIVE_FILE_ID + "&export=download&confirm=t";
+
+    // RAR alternativo (opcional)
     public static final String RAR_DRIVE_FILE_ID = "1VEz49fAzwu2FdeOaG06CzBiVtej_ROBi";
     public static final String RAR_DRIVE_VIEW_URL = "https://drive.google.com/file/d/" + RAR_DRIVE_FILE_ID + "/view?usp=drive_link";
     public static final String RAR_DRIVE_DIRECT_URL = "https://drive.usercontent.google.com/download?id=" + RAR_DRIVE_FILE_ID + "&export=download&confirm=t";
@@ -56,6 +63,11 @@ public abstract class WoWClientDownloader {
     // para que, si un enlace alcanza su cuota de descarga, Winlator salte automáticamente al siguiente.
     public static final String[] ZIP_MIRROR_URLS = new String[] {
         ZIP_DRIVE_DIRECT_URL,
+        ZIP_ALT_DRIVE_DIRECT_URL,
+    };
+
+    public static final String[] ZIP_ALT_MIRROR_URLS = new String[] {
+        ZIP_ALT_DRIVE_DIRECT_URL,
     };
 
     public static final String[] RAR_MIRROR_URLS = new String[] {
@@ -118,6 +130,16 @@ public abstract class WoWClientDownloader {
         zipLp.bottomMargin = gap;
         root.addView(btZip, zipLp);
 
+        TextView btZipAlt = makeStyledButton(activity, activity.getString(R.string.wow_download_zip_alt_btn), false, btnH, btnPadH);
+        btZipAlt.setTextColor(0xFFF7DC88);
+        btZipAlt.setOnClickListener((v) -> {
+            dialog.dismiss();
+            runDownloadFlow(activity, ZIP_ALT_MIRROR_URLS, ZIP_ALT_DRIVE_VIEW_URL, "WoW_3.3.5_alt.zip", onWowExeReady);
+        });
+        LinearLayout.LayoutParams zipAltLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, btnH);
+        zipAltLp.bottomMargin = gap;
+        root.addView(btZipAlt, zipAltLp);
+
         TextView btRar = makeStyledButton(activity, activity.getString(R.string.wow_download_rar_btn), false, btnH, btnPadH);
         btRar.setTextColor(0xFFF7DC88);
         btRar.setOnClickListener((v) -> {
@@ -128,28 +150,45 @@ public abstract class WoWClientDownloader {
         rarLp.bottomMargin = (int)UnitUtils.dpToPx(12);
         root.addView(btRar, rarLp);
 
-        LinearLayout footer = new LinearLayout(activity);
-        footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        LinearLayout browserRow = new LinearLayout(activity);
+        browserRow.setOrientation(LinearLayout.HORIZONTAL);
+        browserRow.setGravity(Gravity.CENTER_VERTICAL);
         int smallH = (int)UnitUtils.dpToPx(36);
+        int smallPad = (int)UnitUtils.dpToPx(10);
 
-        TextView btBrowserZip = makeStyledButton(activity, activity.getString(R.string.wow_download_browser_zip), false, smallH, (int)UnitUtils.dpToPx(12));
+        TextView btBrowserZip = makeStyledButton(activity, activity.getString(R.string.wow_download_browser_zip), false, smallH, smallPad);
         btBrowserZip.setOnClickListener((v) -> {
             dialog.dismiss();
             openInBrowser(activity, ZIP_DRIVE_VIEW_URL);
         });
-        LinearLayout.LayoutParams bzLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, smallH);
+        LinearLayout.LayoutParams bzLp = new LinearLayout.LayoutParams(0, smallH, 1f);
         bzLp.rightMargin = gap;
-        footer.addView(btBrowserZip, bzLp);
+        browserRow.addView(btBrowserZip, bzLp);
 
-        TextView btBrowserRar = makeStyledButton(activity, activity.getString(R.string.wow_download_browser_rar), false, smallH, (int)UnitUtils.dpToPx(12));
+        TextView btBrowserZipAlt = makeStyledButton(activity, activity.getString(R.string.wow_download_browser_zip_alt), false, smallH, smallPad);
+        btBrowserZipAlt.setOnClickListener((v) -> {
+            dialog.dismiss();
+            openInBrowser(activity, ZIP_ALT_DRIVE_VIEW_URL);
+        });
+        LinearLayout.LayoutParams bzaLp = new LinearLayout.LayoutParams(0, smallH, 1f);
+        bzaLp.rightMargin = gap;
+        browserRow.addView(btBrowserZipAlt, bzaLp);
+
+        TextView btBrowserRar = makeStyledButton(activity, activity.getString(R.string.wow_download_browser_rar), false, smallH, smallPad);
         btBrowserRar.setOnClickListener((v) -> {
             dialog.dismiss();
             openInBrowser(activity, RAR_DRIVE_VIEW_URL);
         });
-        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, smallH);
-        brLp.rightMargin = gap;
-        footer.addView(btBrowserRar, brLp);
+        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(0, smallH, 1f);
+        browserRow.addView(btBrowserRar, brLp);
+
+        LinearLayout.LayoutParams browserRowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        browserRowLp.bottomMargin = gap;
+        root.addView(browserRow, browserRowLp);
+
+        LinearLayout footer = new LinearLayout(activity);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
 
         TextView btCancel = makeStyledButton(activity, activity.getString(android.R.string.cancel), false, smallH, (int)UnitUtils.dpToPx(14));
         btCancel.setOnClickListener((v) -> dialog.dismiss());

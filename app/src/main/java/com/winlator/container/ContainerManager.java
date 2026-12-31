@@ -5,7 +5,9 @@ import android.os.Handler;
 
 import com.winlator.R;
 import com.winlator.core.Callback;
+import com.winlator.core.EnvVars;
 import com.winlator.core.FileUtils;
+import com.winlator.core.PerformanceOptimizer;
 import com.winlator.core.TarCompressorUtils;
 import com.winlator.core.WineInfo;
 import com.winlator.xenvironment.RootFS;
@@ -106,6 +108,23 @@ public class ContainerManager {
             Container container = new Container(id);
             container.setRootDir(containerDir);
             container.loadData(data);
+
+            // Apply native WoW performance defaults automatically to every newly created container
+            EnvVars envVars = new EnvVars(container.getEnvVars());
+            PerformanceOptimizer.applyRecommendedEnvVars(envVars);
+            if (!envVars.has("DXVK_ASYNC")) envVars.put("DXVK_ASYNC", "1");
+            container.setEnvVars(envVars.toString());
+
+            PerformanceOptimizer.Profile perfProfile = PerformanceOptimizer.detect(context);
+            if (container.getCPUList() == null || container.getCPUList().isEmpty()) {
+                container.setCPUList(perfProfile.cpuList);
+            }
+            if (container.getCPUListWoW64() == null || container.getCPUListWoW64().isEmpty()) {
+                container.setCPUListWoW64(perfProfile.cpuListWoW64);
+            }
+            if (container.getExtra("frameGen").isEmpty()) {
+                container.putExtra("frameGen", "1");
+            }
 
             boolean isMainWineVersion = !data.has("wineVersion") || WineInfo.isMainWineVersion(data.getString("wineVersion"));
             if (!isMainWineVersion) container.setWineVersion(data.getString("wineVersion"));

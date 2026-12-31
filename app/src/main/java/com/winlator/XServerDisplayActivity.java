@@ -53,6 +53,7 @@ import com.winlator.core.KeyValueSet;
 import com.winlator.core.LocaleHelper;
 import com.winlator.core.PreloaderDialog;
 import com.winlator.core.ProcessHelper;
+import com.winlator.core.RootBooster;
 import com.winlator.core.StringUtils;
 import com.winlator.core.TarCompressorUtils;
 import com.winlator.core.Win32AppWorkarounds;
@@ -137,6 +138,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     public int frameRatingWindowId = -1;
     private Win32AppWorkarounds win32AppWorkarounds;
     private String screenEffectProfile;
+    private boolean isWinFgActive = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -144,11 +146,33 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         super.onCreate(savedInstanceState);
         AppUtils.hideSystemUI(this);
         AppUtils.keepScreenOn(this);
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            android.view.Display display = getWindowManager().getDefaultDisplay();
+            android.view.Display.Mode[] modes = display.getSupportedModes();
+            android.view.Display.Mode bestMode = display.getMode();
+            for (android.view.Display.Mode mode : modes) {
+                if (mode.getPhysicalWidth() == bestMode.getPhysicalWidth()
+                        && mode.getPhysicalHeight() == bestMode.getPhysicalHeight()
+                        && mode.getRefreshRate() > bestMode.getRefreshRate()) {
+                    bestMode = mode;
+                }
+            }
+            android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.preferredDisplayModeId = bestMode.getModeId();
+            getWindow().setAttributes(lp);
+        }
+
         setContentView(R.layout.xserver_display_activity);
         ForegroundService.startSession(this);
-
-        final PreloaderDialog preloaderDialog = new PreloaderDialog(this);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+            getWindow().setSustainedPerformanceMode(true);
+        }
         preferences = PreferenceManager.getDefaultSharedPreferences(this);
+        if (preferences.getBoolean(RootBooster.PREF_ENABLE_ROOT_BOOST, true)) {
+            RootBooster.applyAsync(this);
+        }
+        final PreloaderDialog preloaderDialog = new PreloaderDialog(this);
         boolean useAndroidClipboardOnWine = preferences.getBoolean("use_android_clipboard_on_wine", false);
         clipboardManager = useAndroidClipboardOnWine ? (ClipboardManager)getSystemService(CLIPBOARD_SERVICE) : null;
 
@@ -162,6 +186,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (enableLogs) ProcessHelper.addDebugCallback(debugDialog = new DebugDialog(this));
         Menu menu = navigationView.getMenu();
         menu.findItem(R.id.menu_item_logs).setVisible(enableLogs);
+        isWinFgActive = "1".equals(preferences.getString("win_fg_enabled_global", "1"));
+        updateFrameGenMenuTitle(menu.findItem(R.id.menu_item_frame_gen), isWinFgActive);
         navigationView.setNavigationItemSelectedListener(this);
 
         rootFS = RootFS.find(this);
@@ -291,7 +317,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == MainActivity.EDIT_INPUT_CONTROLS_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
+        if (requestCode == MainActivity.EDIT_INPUT_CONTROLS_REQUEST_CODE) {
             if (editInputControlsCallback != null) {
                 editInputControlsCallback.run();
                 editInputControlsCallback = null;
@@ -347,6 +373,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     @Override
     protected void onDestroy() {
+        RootBooster.restoreAsync();
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
         ForegroundService.stopSession(this);
@@ -408,6 +435,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 (new ScreenEffectDialog(this)).show();
                 drawerLayout.closeDrawers();
                 break;
+            case R.id.menu_item_frame_gen: {
+                toggleWinFG(item);
+                drawerLayout.closeDrawers();
+                break;
+            }
             case R.id.menu_item_pip_mode:
                 PictureInPictureParams pipParams = (new PictureInPictureParams.Builder())
                     .setAspectRatio(screenInfo.aspectRatio())
@@ -431,6 +463,114 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     public SharedPreferences getPreferences() {
         return preferences;
+    }
+
+    private void updateFrameGenMenuTitle(MenuItem item, boolean enabled) {
+        if (item != null) item.setTitle(enabled ? R.string.frame_gen_on : R.string.frame_gen_off);
+    }
+
+    private void writeWinFgConfig(boolean enabled, int extraImages) {
+        File rootDir = rootFS.getRootDir();
+        File confDir = new File(rootDir, "home/xuser/.config/win-fg");
+        if (!confDir.exists()) confDir.mkdirs();
+        File confFile = new File(confDir, "conf.toml");
+        String toml = "enabled = " + (enabled ? "true" : "false") + "\n" +
+                "multiplier = 2\n" +
+                "model = 3\n" +
+                "perf_preset = 1\n" +
+                "global_motion = off\n" +
+                "flow_reg = off\n" +
+                "pacing = off\n" +
+                "extra_images = " + extraImages + "\n";
+        FileUtils.writeString(confFile, toml);
+    }
+
+    private void setupWinFG() {
+        try {
+            File rootDir = rootFS.getRootDir();
+            File layerDir = new File(rootDir, "usr/share/vulkan/implicit_layer.d");
+            if (!layerDir.exists()) layerDir.mkdirs();
+
+            File targetSo = new File(layerDir, "libwin_fg.so");
+            FileUtils.copy(this, "winfg/libwin_fg.so", targetSo);
+            targetSo.setReadable(true, false);
+            targetSo.setExecutable(true, false);
+
+            String manifestJson = "{\n" +
+                    "    \"file_format_version\": \"1.2.0\",\n" +
+                    "    \"layer\": {\n" +
+                    "        \"name\": \"VK_LAYER_WIN_framegen\",\n" +
+                    "        \"type\": \"GLOBAL\",\n" +
+                    "        \"library_path\": \"" + targetSo.getAbsolutePath() + "\",\n" +
+                    "        \"api_version\": \"1.1.0\",\n" +
+                    "        \"implementation_version\": \"1\",\n" +
+                    "        \"description\": \"win-fg frame generation\",\n" +
+                    "        \"library_arch\": \"64\",\n" +
+                    "        \"functions\": {\n" +
+                    "            \"vkNegotiateLoaderLayerInterfaceVersion\": \"vkNegotiateLoaderLayerInterfaceVersion\"\n" +
+                    "        },\n" +
+                    "        \"enable_environment\": { \"WIN_FG_ENABLE\": \"1\" },\n" +
+                    "        \"disable_environment\": { \"WIN_FG_DISABLE\": \"1\" }\n" +
+                    "    }\n" +
+                    "}";
+
+            File manifestFile = new File(layerDir, "VkLayer_win_framegen.json");
+            FileUtils.writeString(manifestFile, manifestJson);
+
+            String savedState = preferences.getString("win_fg_enabled_global", "1");
+            if (shortcut != null && !shortcut.getExtra("frameGen").isEmpty()) {
+                savedState = shortcut.getExtra("frameGen");
+            }
+            else if (container != null && !container.getExtra("frameGen").isEmpty()) {
+                savedState = container.getExtra("frameGen");
+            }
+            isWinFgActive = "1".equals(savedState) || "1".equals(envVars.get("WIN_FG_ENABLE"));
+
+            runOnUiThread(() -> {
+                NavigationView navigationView = findViewById(R.id.NavigationView);
+                if (navigationView != null) {
+                    updateFrameGenMenuTitle(navigationView.getMenu().findItem(R.id.menu_item_frame_gen), isWinFgActive);
+                }
+            });
+
+            writeWinFgConfig(isWinFgActive, 2);
+            File confFile = new File(rootDir, "home/xuser/.config/win-fg/conf.toml");
+
+            envVars.put("WIN_FG_CONF", confFile.getAbsolutePath());
+            envVars.put("WIN_FG_ENABLE", "1");
+            envVars.put("WIN_FG_MULT", "2");
+            envVars.put("WIN_FG_MODEL", "3");
+            envVars.put("WIN_FG_PERF_PRESET", "1");
+            envVars.put("WIN_FG_GM", "off");
+            envVars.put("WIN_FG_FLOWREG", "off");
+            envVars.put("WIN_FG_PACING", "off");
+            envVars.put("WIN_FG_EXTRA_IMAGES", "2");
+        }
+        catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void toggleWinFG(MenuItem item) {
+        isWinFgActive = !isWinFgActive;
+        updateFrameGenMenuTitle(item, isWinFgActive);
+        try {
+            writeWinFgConfig(isWinFgActive, 2);
+            String stateVal = isWinFgActive ? "1" : "0";
+            preferences.edit().putString("win_fg_enabled_global", stateVal).apply();
+            if (shortcut != null) {
+                shortcut.putExtra("frameGen", stateVal);
+                shortcut.saveData();
+            }
+            if (container != null) {
+                container.putExtra("frameGen", stateVal);
+                container.saveData();
+            }
+            AppUtils.showToast(this, getString(isWinFgActive ? R.string.frame_gen_on : R.string.frame_gen_off));
+        }
+        catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     private void exit() {
@@ -566,6 +706,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             environment.addComponent(new VirGLRendererComponent(xServer, UnixSocketConfig.create(rootPath, UnixSocketConfig.VIRGL_SERVER_PATH)));
         }
 
+        setupWinFG();
+
         guestProgramLauncherComponent.setEnvVars(envVars);
         guestProgramLauncherComponent.setTerminationCallback((status) -> exit());
         environment.addComponent(guestProgramLauncherComponent);
@@ -579,6 +721,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             overrideEnvVars = null;
         }
         environment.startEnvironmentComponents();
+
+        if (preferences.getBoolean(RootBooster.PREF_ENABLE_ROOT_BOOST, true)) {
+            RootBooster.boostChildProcessesAsync();
+        }
 
         winHandler.start();
         envVars.clear();
@@ -630,8 +776,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                                            vpLeft, vpTop, vpWidth, vpHeight) ->
             runOnUiThread(() -> {
                 if (inputControlsView == null) return;
+                // Disable Java bridge buttons whenever any on-screen control profile is active.
+                if (inputControlsView.getProfile() != null) {
+                    inputControlsView.clearCapriBridge();
+                    bridgeAutoShown = false;
+                    return;
+                }
                 if (valid) {
-                    if (inputControlsView.getProfile() == null && inputControlsView.getVisibility() != View.VISIBLE) {
+                    if (inputControlsView.getVisibility() != View.VISIBLE) {
                         inputControlsView.setVisibility(View.VISIBLE);
                         bridgeAutoShown = true;
                     }
@@ -643,7 +795,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 }
                 else {
                     inputControlsView.clearCapriBridge();
-                    if (bridgeAutoShown && inputControlsView.getProfile() == null) {
+                    if (bridgeAutoShown) {
                         inputControlsView.setVisibility(View.GONE);
                         bridgeAutoShown = false;
                     }
@@ -676,14 +828,18 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         dialog.setIcon(R.drawable.icon_input_controls);
 
         final Spinner sProfile = dialog.findViewById(R.id.SProfile);
+        final ArrayList<ControlsProfile> loadedProfiles = new ArrayList<>();
         Runnable loadProfileSpinner = () -> {
-            ArrayList<ControlsProfile> profiles = inputControlsManager.getProfiles(true);
+            inputControlsManager.loadProfiles(true);
+            loadedProfiles.clear();
+            loadedProfiles.addAll(inputControlsManager.getProfiles(true));
             ArrayList<String> profileItems = new ArrayList<>();
+            ControlsProfile activeProfile = inputControlsView.getProfile();
             int selectedPosition = 0;
             profileItems.add("-- "+getString(R.string.disabled)+" --");
-            for (int i = 0; i < profiles.size(); i++) {
-                ControlsProfile profile = profiles.get(i);
-                if (profile == inputControlsView.getProfile()) selectedPosition = i + 1;
+            for (int i = 0; i < loadedProfiles.size(); i++) {
+                ControlsProfile profile = loadedProfiles.get(i);
+                if (activeProfile != null && profile.id == activeProfile.id) selectedPosition = i + 1;
                 profileItems.add(profile.getName());
             }
 
@@ -709,13 +865,24 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         dialog.findViewById(R.id.BTSettings).setOnClickListener((v) -> {
             int position = sProfile.getSelectedItemPosition();
+            int selectedProfileId = (position > 0 && position <= loadedProfiles.size()) ? loadedProfiles.get(position - 1).id : 0;
             Intent intent = new Intent(this, MainActivity.class);
             intent.putExtra("edit_input_controls", true);
-            intent.putExtra("selected_profile_id", position > 0 ? inputControlsManager.getProfiles().get(position - 1).id : 0);
+            intent.putExtra("selected_profile_id", selectedProfileId);
             editInputControlsCallback = () -> {
-                hideInputControls();
-                inputControlsManager.loadProfiles(true);
                 loadProfileSpinner.run();
+                ControlsProfile current = inputControlsView.getProfile();
+                if (current != null) {
+                    ControlsProfile refreshed = null;
+                    for (ControlsProfile p : loadedProfiles) {
+                        if (p.id == current.id) {
+                            refreshed = p;
+                            break;
+                        }
+                    }
+                    if (refreshed != null) showInputControls(refreshed);
+                    else hideInputControls();
+                }
             };
             startActivityForResult(intent, MainActivity.EDIT_INPUT_CONTROLS_REQUEST_CODE);
         });
@@ -733,8 +900,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 .putBoolean("hide_mouse_cursor", cbHideMouseCursor.isChecked())
                 .apply();
             int position = sProfile.getSelectedItemPosition();
-            if (position > 0) {
-                showInputControls(inputControlsManager.getProfiles().get(position - 1));
+            if (position > 0 && position <= loadedProfiles.size()) {
+                showInputControls(loadedProfiles.get(position - 1));
             }
             else hideInputControls();
             updateCursorVisibility();
@@ -745,6 +912,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     private void showInputControls(ControlsProfile profile) {
         bridgeAutoShown = false;
+        inputControlsView.clearCapriBridge();
         inputControlsView.setVisibility(View.VISIBLE);
         inputControlsView.requestFocus();
         inputControlsView.setProfile(profile);

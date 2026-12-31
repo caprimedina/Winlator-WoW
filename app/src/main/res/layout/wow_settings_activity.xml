@@ -562,6 +562,8 @@
                                     android:scaleType="centerInside"
                                     android:padding="10dp"
                                     android:src="@drawable/icon_install"
+                                    android:tint="#F4D27A"
+                                    app:tint="#F4D27A"
                                     android:tag="install" />
 
                                 <ImageButton
@@ -571,6 +573,8 @@
                                     android:scaleType="centerInside"
                                     android:padding="10dp"
                                     android:src="@drawable/icon_remove"
+                                    android:tint="#F4D27A"
+                                    app:tint="#F4D27A"
                                     android:tag="remove" />
                             </LinearLayout>
                         </LinearLayout>
@@ -602,7 +606,86 @@
                 <com.winlator.widget.CPUListView
                     android:id="@+id/CPUListViewWoW64"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/wow_chip_bg"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:layout_marginRight="10dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Optimización automática (sin root)"
+                                android:textColor="#E8BF62"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Detecta GPU, RAM y núcleos rápidos para ajustar driver, resolución, Box64 WoW Turbo y variables de caché."
+                                android:textColor="#B5A486"
+                                android:textSize="11sp"
+                                android:layout_marginTop="2dp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/BTAutoOptimize"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:paddingLeft="14dp"
+                            android:paddingRight="14dp"
+                            android:background="@drawable/wow_btn_play"
+                            android:gravity="center"
+                            android:text="Auto-optimizar"
+                            android:textColor="#1A1206"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            android:clickable="true"
+                            android:focusable="true" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="#4A3A1E"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="8dp" />
+
+                    <CheckBox
+                        android:id="@+id/CBRootBoost"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Modo Root Boost (governor performance, swappiness y prioridad al jugar)"
+                        android:textColor="#F2DFB0"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/TVRootBoostStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Comprobando acceso root..."
+                        android:textColor="#B5A486"
+                        android:textSize="11sp"
+                        android:layout_marginLeft="28dp" />
+                </LinearLayout>
             </LinearLayout>
 
             <!-- TAB 3: SYSTEM, WIN COMPONENTS, ENV VARS & DRIVES -->

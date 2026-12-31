@@ -804,6 +804,10 @@ public class InputControlsView extends View {
                                   boolean sitActive, float sitCX, float sitCY, float sitW, float sitH,
                                   int vpLeft, int vpTop, int vpWidth, int vpHeight) {
         if (vpWidth <= 0 || vpHeight <= 0) return;
+        if (profile != null) {
+            clearCapriBridge();
+            return;
+        }
         ensureBridgeElements();
         bridgeActive = true;
 
@@ -878,7 +882,7 @@ public class InputControlsView extends View {
             int actionMasked = event.getActionMasked();
             boolean handled = false;
 
-            if (profile != null && !showTouchscreenControls && !bridgeActive) {
+            if (profile != null && !showTouchscreenControls) {
                 if (touchpadView != null) touchpadView.onTouchEvent(event);
                 return true;
             }
@@ -894,7 +898,7 @@ public class InputControlsView extends View {
                     float y = event.getY(actionIndex);
 
                     if (touchpadView != null) touchpadView.setPointerButtonLeftEnabled(true);
-                    if (bridgeActive) {
+                    if (bridgeActive && profile == null) {
                         // Priorizar botones pequeños de movimiento antes que el area grande del joystick
                         if (bridgeRunActive && bridgeAutoRun != null && bridgeAutoRun.handleTouchDown(pointerId, x, y)) handled = true;
                         if (bridgeWalkActive && bridgeWalk != null && bridgeWalk.handleTouchDown(pointerId, x, y)) handled = true;
@@ -921,7 +925,7 @@ public class InputControlsView extends View {
                         int movePointerId = event.getPointerId(i);
 
                         handled = false;
-                        if (bridgeActive) {
+                        if (bridgeActive && profile == null) {
                             if (bridgeAutoRun != null && bridgeAutoRun.handleTouchMove(movePointerId, x, y)) handled = true;
                             if (bridgeWalk != null && bridgeWalk.handleTouchMove(movePointerId, x, y)) handled = true;
                             if (bridgeSit != null && bridgeSit.handleTouchMove(movePointerId, x, y)) handled = true;
@@ -943,11 +947,13 @@ public class InputControlsView extends View {
                 case MotionEvent.ACTION_CANCEL: {
                     float x = event.getX(actionIndex);
                     float y = event.getY(actionIndex);
-                    if (bridgeAutoRun != null && bridgeAutoRun.handleTouchUp(pointerId, x, y)) handled = true;
-                    if (bridgeWalk != null && bridgeWalk.handleTouchUp(pointerId, x, y)) handled = true;
-                    if (bridgeSit != null && bridgeSit.handleTouchUp(pointerId, x, y)) handled = true;
-                    if (bridgeStick != null && bridgeStick.handleTouchUp(pointerId, x, y)) handled = true;
-                    if (bridgeJump != null && bridgeJump.handleTouchUp(pointerId, x, y)) handled = true;
+                    if (profile == null) {
+                        if (bridgeAutoRun != null && bridgeAutoRun.handleTouchUp(pointerId, x, y)) handled = true;
+                        if (bridgeWalk != null && bridgeWalk.handleTouchUp(pointerId, x, y)) handled = true;
+                        if (bridgeSit != null && bridgeSit.handleTouchUp(pointerId, x, y)) handled = true;
+                        if (bridgeStick != null && bridgeStick.handleTouchUp(pointerId, x, y)) handled = true;
+                        if (bridgeJump != null && bridgeJump.handleTouchUp(pointerId, x, y)) handled = true;
+                    }
                     if (profile != null && showTouchscreenControls) {
                         for (ControlElement element : profile.getElements()) if (element.handleTouchUp(pointerId, x, y)) handled = true;
                     }
